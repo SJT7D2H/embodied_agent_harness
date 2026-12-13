@@ -1,0 +1,17 @@
+== smoke e · Nav2 loopback · 2026-12-14T01:55:56+08:00 ==
+RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
+publisher: beginning loop
+publishing #1: geometry_msgs.msg.PoseWithCovarianceStamped(header=std_msgs.msg.Header(stamp=builtin_interfaces.msg.Time(sec=0, nanosec=0), frame_id='map'), pose=geometry_msgs.msg.PoseWithCovariance(pose=geometry_msgs.msg.Pose(position=geometry_msgs.msg.Point(x=0.0, y=0.0, z=0.0), orientation=geometry_msgs.msg.Quaternion(x=0.0, y=0.0, z=0.0, w=1.0)), covariance=array([0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0.,
+       0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0.,
+       0., 0.])))
+
+-- published /initialpose (0,0,0) --
+bt_navigator_state=active [3] after_s=11
+-- navigator probe --
+goal accepted
+feedback_n=284 first=0.000 last=0.245
+status=4 (4 == STATUS_SUCCEEDED)
+SMOKE_E_ELAPSED_S=2.9
+SMOKE_E=PASS
+-- verdict: PASS
+-- wall_s=15

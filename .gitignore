@@ -1,0 +1,27 @@
+# colcon / ament
+build/
+install/
+log/
+
+# episode outputs are immutable artefacts, archived outside git (04 §8.3)
+runs/
+
+# scratch: throwaway scripts and logs from a session
+.tmp/
+
+# python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venvs/
+
+# editors / OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+
+# media captured locally for gates, too large for git
+*.mcap
+*.db3

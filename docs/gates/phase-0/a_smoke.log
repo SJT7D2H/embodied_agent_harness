@@ -1,0 +1,19 @@
+== smoke a · talker/listener · 2026-12-14T01:26:14+08:00 ==
+RMW_IMPLEMENTATION=rmw_cyclonedds_cpp ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
+-- ros2 node list
+/talker
+-- ros2 topic echo /chatter --once
+data: 'Hello World: 5'
+---
+-- ros2 run demo_nodes_cpp listener (5 s)
+[INFO] [1797182777.416158986] [listener]: I heard: [Hello World: 6]
+[INFO] [1797182778.403778566] [listener]: I heard: [Hello World: 7]
+[INFO] [1797182779.404311971] [listener]: I heard: [Hello World: 8]
+[INFO] [1797182780.423626569] [listener]: I heard: [Hello World: 9]
+[INFO] [1797182781.403569590] [listener]: I heard: [Hello World: 10]
+[INFO] [1797182781.661146822] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+-- talker log (first 2 lines)
+[INFO] [1797182772.406562255] [talker]: Publishing: 'Hello World: 1'
+[INFO] [1797182773.403618891] [talker]: Publishing: 'Hello World: 2'
+-- verdict: PASS (echo_lines=8 listener_lines=5)
+-- wall_s=11

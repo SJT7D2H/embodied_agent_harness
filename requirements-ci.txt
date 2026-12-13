@@ -1,0 +1,4 @@
+# pip-only dependencies for the CI container (04 §7.3).
+# Anything available as a ROS apt package is installed by action-ros-ci/rosdep instead;
+# listing it here as well would shadow the apt build. Keep this list minimal.
+pytest>=7

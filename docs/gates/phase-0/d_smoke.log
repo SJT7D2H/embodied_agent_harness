@@ -1,0 +1,19 @@
+=== diff_drive_example: TwistStamped on /diff_drive_base_controller/cmd_vel -> odom ===
+-- controllers at t=2s --
+diff_drive_base_controller diff_drive_controller/DiffDriveController      active
+joint_state_broadcaster    joint_state_broadcaster/JointStateBroadcaster  active
+-- probe (diff_drive) --
+odom_start=(0.000,-0.000) odom_end=(0.612,-0.000)
+travelled_m=0.612 expected_m=0.600
+SMOKE_D_DIFF_DRIVE=PASS
+-- wall_s=16
+=== cart_example_position: FollowJointTrajectory -> joint_states ===
+-- controllers at t=2s --
+joint_trajectory_controller joint_trajectory_controller/JointTrajectoryController  active
+joint_state_broadcaster     joint_state_broadcaster/JointStateBroadcaster          active
+-- probe (cart) --
+joint=slider_to_cart start=1.0000 controllers_available=True
+joint=slider_to_cart target=1.2000 final=1.2000 delta=0.2000
+SMOKE_D_CART=PASS
+-- wall_s=15
+-- verdict: pass=2 fail=0 --

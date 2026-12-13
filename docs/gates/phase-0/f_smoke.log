@@ -1,0 +1,24 @@
+== smoke f · UR5e + MoveIt + Gazebo · 2026-12-14T02:09:49+08:00 ==
+RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
+-- controllers after 7s --
+joint_state_broadcaster            joint_state_broadcaster/JointStateBroadcaster   active
+scaled_joint_trajectory_controller ur_controllers/ScaledJointTrajectoryController  active
+-- move_group --
+/move_group
+/move_group/moveit
+/move_group_private_109300510666688
+/robot_state_publisher
+-- probe --
+move_action available after 0.0s
+goal accepted by move_group
+error_code.val=1 (1 == SUCCESS)
+planned_trajectory_points=16
+SMOKE_F_ELAPSED_S=1.5
+SMOKE_F=PASS
+-- launch log: errors --
+[move_group-8] Error:   Semantic description is not specified for the same robot as the URDF
+[move_group-8] [ERROR] [1797185392.166273839] [move_group.moveit.moveit.ros.occupancy_map_monitor]: No 3D sensor plugin(s) defined for octomap updates
+[rviz2-9] [ERROR] [1797185394.988970658] [rviz2_moveit.moveit.ros.motion_planning_frame]: Action server: /recognize_objects not available
+[rviz2-9] Error:   Semantic description is not specified for the same robot as the URDF
+-- verdict: PASS
+-- wall_s=12

@@ -1,0 +1,268 @@
+# Phase 0 — pitfalls
+
+Format: `templates/pitfall.md`. Everything here was found **by the agent** during Phase 0 and stays
+`status: unreviewed` until the project owner accepts the entry.
+
+---
+
+### PF-0-01 · WSLg reports `llvmpipe` (software rendering) even though `/dev/dxg` and `d3d12_dri.so` exist
+- found_by: agent · step: 0.2 · date: 2026-12-14 · status: unreviewed
+- cost: ~10 min · seen: 1 · severity: high · transferable: yes
+- symptom: `glxinfo -B` →
+  `OpenGL renderer string: llvmpipe (LLVM 20.1.2, 256 bits)` and `Accelerated: no`,
+  while `ls /dev/dxg` → `crw-rw-rw- 1 root root 10, 258` and
+  `/usr/lib/x86_64-linux-gnu/dri/d3d12_dri.so` is present. Mesa 25.2.8, WSLg 1.0.73.2.
+- cause: two separate things. (1) Ubuntu's Mesa loader does not auto-select the `d3d12` gallium
+  driver in this WSLg setup, so it falls through to `swrast`. (2) Once forced to `d3d12`, Mesa picks
+  the **first** D3D12 adapter, which on this machine is the AMD iGPU
+  (`D3D12 (AMD Radeon(TM) Graphics)`), not the RTX 4090 D.
+- fix: put `export GALLIUM_DRIVER=d3d12` and `export MESA_D3D12_DEFAULT_ADAPTER_NAME=NVIDIA` in
+  `~/.bashrc` (block appended 2026-12-14, `docs/env/install.md`). After the fix:
+  `OpenGL renderer string: D3D12 (NVIDIA GeForce RTX 4090 D)`, `Accelerated: yes`.
+- earlier signal: `Accelerated: no` on the very first `glxinfo -B`; the roadmap's done-when line says
+  exactly this ("reports the D3D12/NVIDIA renderer rather than `llvmpipe`").
+- prevention: the GUI smoke test (0.4c) re-reads the renderer and the gate file records the exact
+  string; any return of `llvmpipe` is a gate failure, not a warning.
+- tags: wsl, wslg, mesa, d3d12, graphics
+
+---
+
+### PF-0-02 · Long installs die when the `wsl.exe` session that started them exits
+- found_by: agent · step: 0.3 · date: 2026-12-14 · status: unreviewed
+- cost: ~10 min · seen: 2 · severity: medium · transferable: yes
+- symptom: `apt-get install` started with `nohup ... &` inside
+  `wsl -d Ubuntu-24.04 -u root -- bash -lc "..."` stops mid-download the moment the PowerShell call
+  returns (log ends at `Get:137`, `ps aux | grep apt` finds nothing). The same thing happens when the
+  job is started as a transient unit:
+  `systemd-run --unit=rosinstall --collect /bin/bash -c 'bash .../install-ros.sh >> .../install-ros.log'`
+  → `journalctl -u rosinstall` shows
+  `Dec 14 00:54:24 ... Stopping rosinstall.service ... Deactivated successfully.`
+  27 s after it started, while the WSL VM itself keeps running (`uptime -s` unchanged).
+- cause: WSL tears down processes belonging to a `wsl.exe` session when that session's client exits;
+  neither `nohup` nor a systemd transient unit created from that session survives it. The VM stays
+  alive (`vmIdleTimeout=-1`), but the process tree does not.
+- fix: run long jobs in the **foreground of one long-lived session** and poll them from other, short
+  sessions: start `wsl ... -- bash -lc "bash install-ros.sh > log 2>&1"` as a background *PowerShell
+  task* (the task keeps the session open) and read the log file from separate calls. apt resumes from
+  `/var/cache/apt/archives`, so a killed run costs only the partially downloaded file.
+- earlier signal: the first nohup run stopped at exactly the same `Get:` count as the session
+  teardown; comparing `uptime -s`, `boot_id` and `journalctl -u <unit>` told VM-life from
+  process-life apart.
+- prevention: `docs/env/install.md` documents the pattern; long-running steps are always launched as
+  tracked background PowerShell tasks, never as detached jobs inside a short session.
+- tags: wsl, systemd, apt, process-supervision
+
+---
+
+### PF-0-03 · `$()` and nested quotes in a PowerShell string are expanded by PowerShell, not by bash
+- found_by: agent · step: 0.1–0.3 · date: 2026-12-14 · status: unreviewed
+- cost: ~5 min · seen: 3 · severity: low · transferable: yes
+- symptom: three distinct failures from the same habit of inlining shell code into
+  `wsl ... -- bash -lc "..."`:
+  `Exception calling "Create" with "1" argument(s): "At line:1 char:248 ... The string is missing the terminator: \"."`,
+  `apt-cache: The term 'apt-cache' is not recognized as a name of a cmdlet, function, script file, or executable program.`
+  (PowerShell had already evaluated the `$(apt-cache policy ...)` subexpression), and
+  `bash: -c: line 1: unexpected EOF while looking for matching `''`.
+- cause: PowerShell parses double-quoted strings first: `$(...)` becomes a PowerShell subexpression,
+  `$(...)` inside a loop body is evaluated on the Windows side, and `\"` is not a bash escape inside a
+  PowerShell string. Every layer decodes and re-encodes the text.
+- fix: write the script to a file and execute the file: `bash /home/sjt/embodied_agent_harness/.tmp/x.sh`.
+  Keep the PowerShell layer to literal paths only; no `$`, no backticks, no nested quotes.
+- earlier signal: the very first failure already showed the line/char offset pointing into the
+  PowerShell wrapper, not into bash.
+- prevention: ad-hoc shell work goes into `.tmp/*.sh` (git-ignored); the scripts that matter are
+  promoted into `scripts/` with a header comment.
+- tags: powershell, wsl, tooling
+
+---
+
+### PF-0-04 · Fast DDS discovery is completely dead inside this WSL 2 instance; CycloneDDS works
+- found_by: agent · step: 0.4a · date: 2026-12-14 · status: unreviewed
+- cost: ~2.5 h · seen: 1 · severity: blocker · transferable: yes
+- symptom: two ROS 2 Jazzy processes in the **same** WSL instance never see each other.
+  `ros2 node list` prints nothing, `ros2 topic list` shows only `/parameter_events` `/rosout`, and
+  `ros2 topic echo /chatter --once` →
+  `WARNING: topic [/chatter] does not appear to be published yet` /
+  `Could not determine the type for the passed topic`,
+  while the peer keeps logging `[INFO] ... [talker]: Publishing: 'Hello World: 6'`.
+  Isolated facts: both processes in the same netns (`readlink /proc/*/ns/net` → `net:[4026531833]`),
+  `/dev/shm` 24 G free with `fastrtps_*` segments and `fastrtps_port7000` present, talker bound
+  `0.0.0.0:7410/7411` per `ss -uanp`. IPv4 multicast itself is healthy: a plain Python
+  `sendto(239.255.0.1:7599)` reached a receiver in a second process in 1.01 s (`MCAST_OK`).
+  Not fixed by: `ROS_AUTOMATIC_DISCOVERY_RANGE` LOCALHOST/SUBNET (A/B with identical values on both
+  sides), `FASTDDS_BUILTIN_TRANSPORTS=UDPv4`, `ROS_STATIC_PEERS=127.0.0.1`, `ROS_DOMAIN_ID=42`,
+  `ros2 daemon stop`, `--no-daemon`, running the binary directly instead of `ros2 run`, 60 s polling.
+- cause: Fast DDS (the Jazzy default RMW) fails to exchange SPDP under `networkingMode=mirrored` in
+  `.wslconfig` (WSL shares the Windows network stack; `lo` has no multicast flag —
+  `1: lo: <LOOPBACK,UP,LOWER_UP>`, `link/loopback`). Root cause not isolated further, see the fix.
+- fix: `export RMW_IMPLEMENTATION=rmw_cyclonedds_cpp` (package `ros-jazzy-rmw-cyclonedds-cpp`
+  2.2.4-1noble.20261105.063358), persisted in `~/.profile` **and** `~/.bashrc`. With it, smoke a
+  passed on the first attempt: `SMOKE_A=PASS echo_lines=8 listener_lines=5 wall_s=11`,
+  `ros2 node list` → `/talker`, `ros2 topic echo /chatter --once` → `data: 'Hello World: 5'`,
+  `demo_nodes_cpp listener` → `[INFO] ... [listener]: I heard: [Hello World: 6]`.
+- earlier signal: the first empty `ros2 node list` while the talker was already publishing. One
+  `apt install ros-jazzy-rmw-cyclonedds-cpp` would have skipped the entire matrix. Rule of thumb:
+  when local IPC fails, **swap the middleware before auditing the network**.
+- prevention: every script that needs DDS sources `/opt/ros/jazzy/setup.bash` and then sets
+  `RMW_IMPLEMENTATION=rmw_cyclonedds_cpp`; `scripts/check_env.sh` prints `RMW_IMPLEMENTATION` so a
+  shell running without it is visible in the environment fingerprint.
+- tags: ros2, dds, fastdds, cyclonedds, wsl, networking
+
+---
+
+### PF-0-05 · `gz` looks uninstalled unless `/opt/ros/jazzy/setup.bash` is sourced (vendor package)
+- found_by: agent · step: 0.3 · date: 2026-12-14 · status: unreviewed
+- cost: ~15 min · seen: 2 · severity: medium · transferable: yes
+- symptom: `command -v gz` empty; `apt-cache policy gz-sim8 gz-harmonic libgz-sim8` all
+  `Candidate: none`; first conclusion was "Gazebo Harmonic did not install".
+- cause: on Jazzy, `ros_gz` uses **vendored** builds (`ros-jazzy-gz-sim-vendor`,
+  `ros-jazzy-gz-tools-vendor`). There is no OSRF `gz-harmonic` apt package in this installation.
+  The binary sits at `/opt/ros/jazzy/opt/gz_tools_vendor/bin/gz` and reaches `PATH` only after
+  sourcing the ROS setup.
+- fix: source `/opt/ros/jazzy/setup.bash` before any Gazebo check. `gz sim --version` →
+  `Gazebo Sim, version 8.15.0`.
+- earlier signal: `dpkg -l | grep -i gz` already listed the vendor packages beside the absent `gz-sim8`.
+- prevention: `scripts/check_env.sh` sources the setup, then prints `gz sim --version` and
+  `ros2 pkg prefix ros_gz_sim` together.
+- tags: gazebo, ros_gz, packaging, path
+
+---
+
+### PF-0-06 · `gz sim` exits 139 (segmentation fault) when it is killed after a headless capture
+- found_by: agent · step: 0.4c · date: 2026-12-14 · status: unreviewed
+- cost: ~10 min · seen: 3 · severity: low · transferable: yes
+- symptom: after a clean 2 s data capture, teardown prints `Segmentation fault (core dumped)` and
+  the wrapper records `gz_exit_status=139`, although `/lidar/points` had already delivered frames
+  (`stamp sec:3 nsec:284000000`, `width: 640`, `point_step: 32`, `row_step: 20480`).
+- cause: Gazebo Sim 8.15.0 does not shut down cleanly when the server-only process is killed while
+  its rendering thread is inside `--headless-rendering`.
+- fix: treat exit code 139 as teardown noise; the verdict comes from the captured data. Where a clean
+  exit matters, `kill -INT`, wait 5 s, then `kill -KILL`.
+- earlier signal: the crash message always appears *after* the last data line.
+- prevention: smoke scripts record the data evidence and the teardown exit code separately, and
+  `docs/gates/phase-0.md` quotes them in two different columns.
+- tags: gazebo, gz-sim, headless, shutdown
+
+---
+
+### PF-0-07 · Gazebo GUI starts paused, so a healthy-looking window produces no sensor data
+- found_by: agent · step: 0.4c · date: 2026-12-14 · status: unreviewed
+- cost: ~10 min · seen: 1 · severity: medium · transferable: yes
+- symptom: `gz sim -v 3 phase0_reset_world.sdf` opens a window that looks fine
+  — `xwininfo -root -tree` shows `1000x845+38+59` with the class `gz-sim-gui` — but the transport
+  bar shows a Play button and `0.00 %`, and nothing ever moves.
+- cause: the world defaults to paused in the GUI; the roadmap lists this for the Clearpath simulator.
+- fix: press Play, start with `gz sim -r`, or unpause through the world control service
+  `/world/<name>/control` with `gz.msgs.WorldControl` and `pause: false`.
+- earlier signal: `0.00 %` in the bottom-left corner of the first screenshot.
+- prevention: headless smoke runs always pass `-r`; the GUI evidence screenshot records the
+  simulation percentage next to the renderer string.
+- tags: gazebo, gui, paused, simulation-control
+
+---
+
+### PF-0-08 · `~/.bashrc` returns early for non-interactive shells, so its exports never reach `bash -lc`
+- found_by: agent · step: 0.2 · date: 2026-12-14 · status: unreviewed
+- cost: ~15 min · seen: 2 · severity: medium · transferable: yes
+- symptom: after adding `GALLIUM_DRIVER=d3d12` to `~/.bashrc`, `wsl ... -- bash -lc 'glxinfo -B'`
+  still printed `OpenGL renderer string: llvmpipe (LLVM 20.1.2, 256 bits)`, while an interactive
+  shell showed the D3D12 renderer. Ubuntu's `~/.bashrc` opens with
+  `case $- in *i*) ;; *) return;; esac`.
+- cause: all automation calls use `bash -lc`, a non-interactive login shell: it reads `~/.profile`
+  and then returns from `.bashrc` on the first line.
+- fix: keep the exports in **both** `~/.profile` and `~/.bashrc` via one idempotent managed block
+  (`.tmp/set-env.sh`). Verified with `bash -lc 'echo $GALLIUM_DRIVER'` → `d3d12`.
+- earlier signal: the renderer string differed between an interactive shell and a script.
+- prevention: `scripts/check_env.sh` reports the renderer *and* the variables from inside a
+  `bash -lc`, i.e. from the same kind of shell automation uses.
+- tags: bash, wsl, environment, automation
+
+---
+
+### PF-0-09 · The Python Fibonacci action server silently ignores cancellation
+- found_by: agent · step: 0.4b · date: 2026-12-14 · status: unreviewed
+- cost: ~10 min · seen: 1 · severity: low · transferable: yes
+- symptom: with `ros2 run action_tutorials_py fibonacci_action_server`, a goal of order 20 was
+  accepted and streamed feedback, the client called `cancel_goal_async()` at feedback #3, and:
+  `cancel_response.goals_canceling = 0` then `status = 4` (SUCCEEDED) with the full 21-element
+  sequence — the goal ran to completion.
+- cause: the tutorial *Python* server does not implement a cancel callback that accepts the request;
+  rclpy's default handler rejects it. The C++ tutorial server does accept and honours it.
+- fix: run `action_tutorials_cpp fibonacci_action_server` instead. Same client then reports
+  `cancel_response.goals_canceling = 1`, `status = 5` (CANCELED), `sequence = [0, 1, 1, 2, 3]`,
+  `SMOKE_B=PASS wall_s=9`.
+- earlier signal: the cancel response arrived suspiciously fast and carried an empty
+  `goals_canceling` list — that alone already says "not accepted", before waiting for the result.
+- prevention: smoke b asserts `goals_canceling >= 1` *and* `status == 5`, so a silent reject fails
+  the check instead of passing on the goal's normal completion.
+- tags: ros2, actions, cancel, rclpy, demo-nodes
+
+---
+
+### PF-0-10 · `pkill -f` matches the wrapper's own command line and kills the calling shell
+- found_by: agent · step: 0.3–0.4 · date: 2026-12-14 · status: unreviewed
+- cost: ~10 min · seen: 3 · severity: medium · transferable: yes
+- symptom: `wsl ... bash -lc "bash smoke_x.sh"` returns **exit code 15** with no output, because the
+  script's `pkill -f fibonacci_action_server` also matched the `bash -lc "… fibonacci_action_server …"`
+  wrapper (and the PowerShell string that contains it). A second form:
+  `pgrep: only one pattern can be provided` /
+  `Try 'pgrep --help' for more information.` from `pgrep -f "[g]z sim" "[r]os_gz_sim"`.
+- cause: `-f` matches the full command line, and the pattern appears in the caller's own command
+  line; `pgrep`/`pkill` accept exactly one pattern, the rest are treated as flags.
+- fix: bracket the first character so the pattern cannot match itself —
+  `pkill -f "[f]ibonacci_action_server"`, `pkill -KILL -f "[g]z sim"` — and issue one call per
+  pattern instead of stacking patterns.
+- earlier signal: a script that produced *no* output at all but a non-zero exit; the missing output
+  is the tell, because the shell died before its first line ran.
+- prevention: all `scripts/smoke_*.sh` use bracketed patterns and one pattern per call.
+- tags: bash, pkill, process-control, tooling
+
+---
+
+### PF-0-11 · The Nav2 loopback demo publishes no `map` frame until it receives `/initialpose`; the TB3 variant never recovers
+- found_by: agent · step: 0.4e · date: 2026-12-14 · status: unreviewed
+- cost: ~1.5 h · seen: 2 · severity: high · transferable: yes
+- symptom: `ros2 launch nav2_bringup tb3_loopback_simulation.launch.py use_rviz:=false` starts
+  everything, but every costmap repeats
+  `Timed out waiting for transform from base_link to map to become available, tf error: Invalid frame ID "map" passed to canTransform argument target_frame - frame does not exist`,
+  `bt_navigator` stays `inactive [2]`, and a `NavigateToPose` goal is accepted then aborted after
+  72 s with `GridBased plugin failed to plan from (0.00, 0.00) to (1.00, 0.00)` /
+  `Costmap timed out waiting for update`. A TF probe over `/tf` + `/tf_static` found exactly one
+  edge, `odom -> base_footprint  stamp=0.000000000`.
+- cause: two things. (1) `nav2_loopback_sim` publishes `map -> odom` only after it has been given an
+  initial pose, so without `/initialpose` the tree has no `map` frame at all. Publishing
+  `PoseWithCovarianceStamped` on `/initialpose` (`frame_id: map`, origin, `w: 1.0`) adds
+  `map -> odom` and lets `bt_navigator` reach `active [3]`. (2) Even then, the shipped **tb3**
+  variant's global costmap never receives the frame inside its component container
+  (external `tf2_echo map base_link` succeeds at the same time), and the goal aborts.
+- fix: use the tb4 variant and publish an initial pose first —
+  `ros2 launch nav2_bringup tb4_loopback_simulation.launch.py use_rviz:=false`, then
+  `ros2 topic pub --once /initialpose …`, then send the goal. Result:
+  `SMOKE_E=PASS`, `status=4`, `SMOKE_E_ELAPSED_S=2.9`, `wall_s=15`.
+- earlier signal: `ros2 lifecycle get /bt_navigator` → `inactive [2]` minutes after launch, plus the
+  costmap's `Invalid frame ID "map"` — both say "TF tree is missing a frame", not "Nav2 is broken".
+- prevention: `scripts/smoke_e_nav2.sh` always publishes the initial pose and asserts
+  `grep -qE '^active'` on the lifecycle state (see PF-0-12 for why the anchor matters).
+- tags: nav2, tf, loopback-sim, initialpose, gazebo-free
+
+---
+
+### PF-0-12 · Substring matching turned "wait for active" into "wait forever" in two smoke drivers
+- found_by: agent · step: 0.4d–0.4e · date: 2026-12-14 · status: unreviewed
+- cost: ~25 min · seen: 2 · severity: medium · transferable: yes
+- symptom: `smoke_d` reported `-- controllers never became active within 90 s --` while the launch
+  log two lines earlier said `Successfully switched controllers! … Configured and activated
+  diff_drive_base_controller`; `smoke_e` broke out of its wait loop within 5 s and then sent the
+  goal to a genuinely inactive `bt_navigator` (`SMOKE_E=FAIL reason=goal_rejected`).
+- cause: `grep -q active` / `grep -c "…active"` also matches **`inactive`**. The loop exited early
+  (smoke e) or the retry path never triggered when the string was read from a leftover file
+  (smoke d, where a stale `gz sim` from smoke c was also still alive, `gz sim server` PID 499).
+- fix: anchor the state match (`grep -qE '^active'`) and read the controller list through a file that
+  is rewritten on every attempt (`ros2 control list_controllers >/tmp/ctl.out`); kill leftover
+  simulators before each case. Both smoke drivers then passed on the next run
+  (`SMOKE_D=PASS cases=2`, `SMOKE_E=PASS`).
+- earlier signal: the wait loop finishing *too fast* for a 90 s budget, i.e. the elapsed time in the
+  log contradicting the message.
+- prevention: log the raw tool output next to every verdict, and never grep a status word that is a
+  prefix of another status word.
+- tags: bash, grep, lifecycle, tooling, methodology

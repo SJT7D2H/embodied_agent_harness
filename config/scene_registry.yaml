@@ -1,0 +1,133 @@
+# Scene registry — `transfer_world` · revision v0
+
+**Status:** Phase 0 draft. Every pose below is an **engineering estimate to calibrate** in Phase 1A
+against reachability and collision checks; nothing here has been measured in the simulator yet.
+Revision bumps when a number changes; the harness must treat a revision mismatch as a validation
+error (03 §2).
+
+Frame: Gazebo world frame `world`, right-handed, +x east, +y north, +z up. Units: metres, radians,
+kilograms. Yaw is the rotation about +z. All poses are the *entity origin* as defined by the model
+SDF (cube origin at its geometric centre, table origin at the floor under the table centre).
+
+```yaml
+registry_version: 0
+scene_id: transfer_world
+scene_revision: v0
+world_frame: world
+units: {length: m, angle: rad, mass: kg}
+
+# ---------------------------------------------------------------- objects
+objects:
+  - id: red_cube
+    shape: cube
+    size_m: 0.045          # 4.5 cm edge, inside the 4-5 cm spike band (02 §0.5 item 4)
+    mass_kg: 0.080         # 80 g, inside the 50-100 g band
+    colour: red
+    rgba: [0.85, 0.10, 0.10, 1.0]
+    initial_pose: {x: 2.00, y: 0.00, z: 0.7975, yaw: 0.15}
+  - id: green_cube
+    shape: cube
+    size_m: 0.040
+    mass_kg: 0.060
+    colour: green
+    rgba: [0.10, 0.65, 0.15, 1.0]
+    initial_pose: {x: 1.90, y: 0.18, z: 0.7950, yaw: -0.30}
+  - id: blue_cube
+    shape: cube
+    size_m: 0.050
+    mass_kg: 0.100
+    colour: blue
+    rgba: [0.10, 0.25, 0.85, 1.0]
+    initial_pose: {x: 2.12, y: -0.16, z: 0.8000, yaw: 0.40}
+
+# ---------------------------------------------------------------- furniture
+tables:
+  - id: pickup_table
+    pose: {x: 2.00, y: 0.00, z: 0.00, yaw: 0.0}
+    top_size_m: [0.80, 0.80]        # x, y extent of the table top
+    top_height_m: 0.75              # support surface height (cube rests at top + size/2)
+  - id: dropoff_table
+    pose: {x: -2.00, y: 0.00, z: 0.00, yaw: 0.0}
+    top_size_m: [0.80, 0.80]
+    top_height_m: 0.75
+
+# ---------------------------------------------------------------- trays
+trays:
+  - id: blue_tray
+    pose: {x: -2.00, y: 0.32, z: 0.75, yaw: 0.0}
+    footprint_m: [0.26, 0.16]       # outer extent, x then y
+    inner_margin_m: 0.02            # wall thickness: usable footprint is footprint - 2*margin
+    rim_height_m: 0.020
+    floor_height_m: 0.750           # support height inside the tray
+    colour: blue
+  - id: yellow_tray
+    pose: {x: -2.00, y: -0.32, z: 0.75, yaw: 0.0}
+    footprint_m: [0.26, 0.16]
+    inner_margin_m: 0.02
+    rim_height_m: 0.020
+    floor_height_m: 0.750
+    colour: yellow
+
+# ---------------------------------------------------------------- stations (Nav2 goals)
+# x is the base centre; yaw faces the table the robot is about to work on.
+stations:
+  - id: pickup_station
+    pose: {x: 1.55, y: 0.00, z: 0.0, yaw: 3.14159}   # looking towards +x, table at x=2.0
+  - id: dropoff_station
+    pose: {x: -1.55, y: 0.00, z: 0.0, yaw: 0.0}      # looking towards -x, table at x=-2.0
+  - id: corridor_mid
+    pose: {x: 0.00, y: 0.00, z: 0.0, yaw: 0.0}
+    role: waypoint_only
+
+# ---------------------------------------------------------------- routes
+# Waypoint lists for NavigateThroughPoses. The alternate corridor is offset in +y so a
+# blocked primary route cannot be recovered by Nav2's own planner (02 §1C.4).
+routes:
+  - id: primary_to_dropoff
+    from: pickup_station
+    to: dropoff_station
+    kind: primary
+    corridor_y_m: 0.0
+    waypoints: [{x: 1.55, y: 0.00}, {x: 0.60, y: 0.00}, {x: -0.60, y: 0.00}, {x: -1.55, y: 0.00}]
+  - id: alternate_to_dropoff
+    from: pickup_station
+    to: dropoff_station
+    kind: alternate
+    corridor_y_m: 1.20
+    waypoints: [{x: 1.55, y: 0.60}, {x: 0.60, y: 1.20}, {x: -0.60, y: 1.20}, {x: -1.55, y: 0.60}]
+  - id: primary_to_pickup
+    from: dropoff_station
+    to: pickup_station
+    kind: primary
+    corridor_y_m: 0.0
+    waypoints: [{x: -1.55, y: 0.00}, {x: -0.60, y: 0.00}, {x: 0.60, y: 0.00}, {x: 1.55, y: 0.00}]
+  - id: alternate_to_pickup
+    from: dropoff_station
+    to: pickup_station
+    kind: alternate
+    corridor_y_m: 1.20
+    waypoints: [{x: -1.55, y: 0.60}, {x: -0.60, y: 1.20}, {x: 0.60, y: 1.20}, {x: 1.55, y: 0.60}]
+
+# ---------------------------------------------------------------- tolerances to calibrate
+tolerances:
+  navigate: {position_m: 0.05, yaw_rad: 0.0873, settle_s: 0.5, lin_speed_max: 0.02, ang_speed_max: 0.05}
+  grasp: {lift_m: 0.03, retain_s: 1.0, slip_m: 0.01}
+  place: {settle_s: 1.0, lin_speed_max: 0.02, ang_speed_max: 0.05, support_tolerance_m: 0.005}
+  reset: {position_m: 0.005, yaw_rad: 0.01}   # 0.8 verifies every declared pose inside this band
+
+# ---------------------------------------------------------------- physics
+physics:
+  step_size_s: 0.001
+  max_step_size_note: "keep 1 ms (02 §1A.1); do not raise it to speed the run up"
+```
+
+## How this file is used
+
+- **Phase 0.8 (reset check):** the reset script reads `objects[].initial_pose` and
+  `tolerances.reset` and asserts every entity sits inside that band after a reset.
+- **Phase 1A (world build):** `simulation/worlds/transfer_world.sdf` is generated from these
+  numbers; the map and the tray footprints follow them.
+- **Phase 3 (validation):** the semantic validator resolves entity IDs against this registry, and the
+  LLM-facing schema injects the ID lists as enums (`04` §9.3). Nothing outside this file may be
+  named by a plan.
+- **Phase 6 (freeze):** `scene_revision` and the file hash go into the evaluation manifest.

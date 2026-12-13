@@ -1,0 +1,19 @@
+# Phase 0 · 0.6 — quality gates run before every commit (04 §7.2).
+# Versions pinned from the upstream tag lists on 2026-12-14:
+#   astral-sh/ruff-pre-commit -> v0.17.7
+#   pre-commit/mirrors-mypy   -> v2.4.1
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.7
+    hooks:
+      - id: ruff
+        args: ["--fix"]
+      - id: ruff-format
+  # mypy only on modules without rclpy imports: that is where type errors matter
+  # most and where stubs are complete (04 §7.2).
+  - repo: https://github.com/pre-commit/mirrors-mypy
+    rev: v2.4.1
+    hooks:
+      - id: mypy
+        files: ^src/harness_core/harness_core/(metrics|plan|validate|policy|retrieval)/
+        additional_dependencies: ["pydantic>=2"]

@@ -1,0 +1,31 @@
+name: ci
+on: [push, pull_request]
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pre-commit
+      - run: pre-commit run --all-files   # ruff + ruff-format + mypy, same hooks as locally
+
+  build-test:
+    runs-on: ubuntu-latest
+    container:
+      image: ubuntu:noble
+    steps:
+      - uses: ros-tooling/setup-ros@v0.7
+        with:
+          required-ros-distributions: jazzy
+      - uses: actions/checkout@v5
+      # Throwaway CI container only — never use --break-system-packages on the workstation.
+      - run: apt-get update && apt-get install -y python3-pip && pip3 install --break-system-packages -r requirements-ci.txt
+      - uses: ros-tooling/action-ros-ci@v0.4
+        with:
+          target-ros2-distro: jazzy
+          package-name: harness_core
+          # No simulator and no LLM calls in CI: simulator scenarios run locally at each
+          # gate, planner behaviour is replayed from recorded cassettes (04 §7.3).
