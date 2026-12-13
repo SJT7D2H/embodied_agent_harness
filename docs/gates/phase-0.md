@@ -64,7 +64,7 @@ have no candidate in this apt index (`ros-jazzy-clearpath-simulator` 2.9.6 exist
 | `colcon build --packages-select harness_core` | `Summary: 1 package finished [1.76s]`, `BUILD_RC=0` |
 | `colcon test --packages-select harness_core` | `Summary: 11 tests, 0 errors, 0 failures, 0 skipped` |
 | `pytest src/harness_core/test -q` | `11 passed in 0.02s` |
-| `pre-commit run --all-files` | ruff + ruff-format pass after their auto-fixes; **mypy skipped** (`no files to check`) — the hook's file pattern does not match `src/harness_core/harness_core` yet |
+| `pre-commit run --all-files` | ruff + ruff-format **Passed** (three findings — SIM210, B905 ×2 — fixed in `c3fdb22`); **mypy skipped** (`no files to check`) — the hook's file pattern does not match `src/harness_core/harness_core` yet |
 | GitHub Actions | workflow written (`.github/workflows/ci.yml`, lint + `action-ros-ci` build/test job); **not executed on GitHub**: no `gh`, no git identity on the Windows side, no SSH key → "CI green on main" is **not proven** |
 
 ## 0.1 / 0.2 — Host and WSL
