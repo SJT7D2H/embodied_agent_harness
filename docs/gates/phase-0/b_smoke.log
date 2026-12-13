@@ -1,22 +1,22 @@
-== smoke b · fibonacci action · 2026-12-14T01:28:40+08:00 ==
+== smoke b · fibonacci action · 2026-12-14T02:40:33+08:00 ==
 RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
 -- client --
-[INFO] [1797182920.890492503] [smoke_b_client]: goal accepted
-[INFO] [1797182920.890891582] [smoke_b_client]: feedback#1 sequence=[0, 1, 1]
-[INFO] [1797182921.883199898] [smoke_b_client]: feedback#2 sequence=[0, 1, 1, 2]
-[INFO] [1797182922.882988696] [smoke_b_client]: feedback#3 sequence=[0, 1, 1, 2, 3]
-[INFO] [1797182922.883232541] [smoke_b_client]: feedback before cancel = 3
-[INFO] [1797182922.883905114] [smoke_b_client]: cancel_response.goals_canceling = 1
-[INFO] [1797182923.886999874] [smoke_b_client]: status = 5 (5 == CANCELED), sequence = [0, 1, 1, 2, 3]
+[INFO] [1797187234.060887714] [smoke_b_client]: goal accepted
+[INFO] [1797187234.061260813] [smoke_b_client]: feedback#1 sequence=[0, 1, 1]
+[INFO] [1797187235.055263344] [smoke_b_client]: feedback#2 sequence=[0, 1, 1, 2]
+[INFO] [1797187236.062753003] [smoke_b_client]: feedback#3 sequence=[0, 1, 1, 2, 3]
+[INFO] [1797187236.063085760] [smoke_b_client]: feedback before cancel = 3
+[INFO] [1797187236.063817550] [smoke_b_client]: cancel_response.goals_canceling = 1
+[INFO] [1797187237.054165940] [smoke_b_client]: status = 5 (5 == CANCELED), sequence = [0, 1, 1, 2, 3]
 SMOKE_B_CHECKS goal_accepted=True feedback_before_cancel>=3=True cancel_requested_goals>=1=True status_is_canceled=True sequence_truncated=True
 SMOKE_B_ELAPSED_S=3.0
 SMOKE_B=PASS
 -- server log --
-[INFO] [1797182920.881870143] [fibonacci_action_server]: Received goal request with order 20
-[INFO] [1797182920.882149910] [fibonacci_action_server]: Executing goal
-[INFO] [1797182920.882261538] [fibonacci_action_server]: Publish feedback
-[INFO] [1797182921.882625396] [fibonacci_action_server]: Publish feedback
-[INFO] [1797182922.882417314] [fibonacci_action_server]: Publish feedback
-[INFO] [1797182922.883413834] [fibonacci_action_server]: Received request to cancel goal
+[INFO] [1797187234.052507255] [fibonacci_action_server]: Received goal request with order 20
+[INFO] [1797187234.052802356] [fibonacci_action_server]: Executing goal
+[INFO] [1797187234.052916707] [fibonacci_action_server]: Publish feedback
+[INFO] [1797187235.054632893] [fibonacci_action_server]: Publish feedback
+[INFO] [1797187236.062214646] [fibonacci_action_server]: Publish feedback
+[INFO] [1797187236.063280835] [fibonacci_action_server]: Received request to cancel goal
 -- verdict: PASS (client_rc=0)
 -- wall_s=9

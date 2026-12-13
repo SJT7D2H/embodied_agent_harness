@@ -91,7 +91,7 @@ def main() -> int:
 
     checks = {
         "goal_accepted": True,
-        "feedback_before_cancel>=3": True if node.feedback_count >= 3 else False,
+        "feedback_before_cancel>=3": node.feedback_count >= 3,
         "cancel_requested_goals>=1": goals_canceling >= 1,
         "status_is_canceled": status == 5,
         "sequence_truncated": len(seq) < 21,

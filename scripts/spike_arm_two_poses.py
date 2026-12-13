@@ -43,7 +43,7 @@ class ArmSpike(Node):
         self.create_subscription(JointState, "/joint_states", self.on_joint_state, 20)
 
     def on_joint_state(self, msg) -> None:  # noqa: ANN001
-        for name, pos in zip(msg.name, msg.position):
+        for name, pos in zip(msg.name, msg.position, strict=False):
             self.joints[name] = pos
 
     def spin_for(self, seconds: float) -> None:
