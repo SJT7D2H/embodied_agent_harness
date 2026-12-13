@@ -24,21 +24,21 @@ objects:
     mass_kg: 0.080         # 80 g, inside the 50-100 g band
     colour: red
     rgba: [0.85, 0.10, 0.10, 1.0]
-    initial_pose: {x: 2.00, y: 0.00, z: 0.7975, yaw: 0.15}
+    initial_pose: {x: 2.00, y: 0.00, z: 0.7725, yaw: 0.15}
   - id: green_cube
     shape: cube
     size_m: 0.040
     mass_kg: 0.060
     colour: green
     rgba: [0.10, 0.65, 0.15, 1.0]
-    initial_pose: {x: 1.90, y: 0.18, z: 0.7950, yaw: -0.30}
+    initial_pose: {x: 1.90, y: 0.18, z: 0.7700, yaw: -0.30}
   - id: blue_cube
     shape: cube
     size_m: 0.050
     mass_kg: 0.100
     colour: blue
     rgba: [0.10, 0.25, 0.85, 1.0]
-    initial_pose: {x: 2.12, y: -0.16, z: 0.8000, yaw: 0.40}
+    initial_pose: {x: 2.12, y: -0.16, z: 0.7750, yaw: 0.40}
 
 # ---------------------------------------------------------------- furniture
 tables:

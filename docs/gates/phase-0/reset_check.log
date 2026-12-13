@@ -1,0 +1,14 @@
+== reset check · 2026-12-14T02:15:00+08:00 ==
+world=simulation/worlds/phase0_reset_world.sdf  tolerance=5mm/0.01rad (config/scene_registry.yaml)
+reset  1/10 rpc_ok=True worst_dpos=0.0mm worst_dyaw=0.0000rad all inside tolerance -> PASS
+reset  2/10 rpc_ok=True worst_dpos=0.0mm worst_dyaw=0.0000rad all inside tolerance -> PASS
+reset  3/10 rpc_ok=True worst_dpos=0.0mm worst_dyaw=0.0000rad all inside tolerance -> PASS
+reset  4/10 rpc_ok=True worst_dpos=0.0mm worst_dyaw=0.0000rad all inside tolerance -> PASS
+reset  5/10 rpc_ok=True worst_dpos=0.0mm worst_dyaw=0.0000rad all inside tolerance -> PASS
+reset  6/10 rpc_ok=True worst_dpos=0.0mm worst_dyaw=0.0000rad all inside tolerance -> PASS
+reset  7/10 rpc_ok=True worst_dpos=0.0mm worst_dyaw=0.0000rad all inside tolerance -> PASS
+reset  8/10 rpc_ok=True worst_dpos=0.0mm worst_dyaw=0.0000rad all inside tolerance -> PASS
+reset  9/10 rpc_ok=True worst_dpos=0.0mm worst_dyaw=0.0000rad all inside tolerance -> PASS
+reset 10/10 rpc_ok=True worst_dpos=0.0mm worst_dyaw=0.0000rad all inside tolerance -> PASS
+RESET_CHECK=PASS verified=10/10
+-- verdict: PASS (script_rc=0)

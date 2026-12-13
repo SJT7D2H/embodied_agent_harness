@@ -1,0 +1,42 @@
+== robot spike · candidate B · 2026-12-14T02:17:08+08:00 ==
+--- item 1: base drive 1 m + 90 deg ---
+diff_drive_base_controller diff_drive_controller/DiffDriveController      active
+joint_state_broadcaster    joint_state_broadcaster/JointStateBroadcaster  active
+drive: dx=1.010 m (target 1.000), yaw_drift=+0.000 rad
+turn: dyaw=+1.581 rad (target +1.571)
+SPIKE_ITEM1=PASS (drive_error_m=+0.010, turn_error_rad=+0.011)
+item1_wall_s=14
+--- item 2: two named poses with MoveIt ---
+pose A: error_code=-4 worst_joint_error=0.8000 rad
+pose B: error_code=1 worst_joint_error=0.0096 rad
+SPIKE_ITEM2=FAIL (A=False B=True)
+item2_wall_s=11
+--- item 3: gripper open/close (mechanism only) ---
+gripper_controller      forward_command_controller/ForwardCommandController  active
+joint_state_broadcaster joint_state_broadcaster/JointStateBroadcaster        active
+open: right=0.0400 left=0.0900 (command 0.04)
+closed: right=0.0000 left=0.0500 (command 0.0)
+SPIKE_ITEM3=FAIL (moved=True mimic=False)
+item3_wall_s=12
+--- item 5: RTF, headless cart scene, 120 s ---
+joint_trajectory_controller joint_trajectory_controller/JointTrajectoryController  active
+joint_state_broadcaster     joint_state_broadcaster/JointStateBroadcaster          active
+rtf=1.03 sim_s=123.5 wall_s=120.0 duration_budget=120s
+SPIKE_ITEM5_RTF=1.03
+item5_wall_s=128
+== spike done ==
+--- item 2 retry: two named poses, velocity scaling 0.2 ---
+pose A: error_code=-4 worst_joint_error=0.8000 rad
+pose B: error_code=1 worst_joint_error=0.0090 rad
+SPIKE_ITEM2=FAIL (A=False B=True)
+--- item 3 retry: gripper mimic offset ---
+SPIKE_ITEM3=FAIL reason=no_joint_states
+== spike retry done ==
+initial joints: elbow_joint=0.000 shoulder_lift_joint=-1.570 shoulder_pan_joint=0.000 wrist_1_joint=-1.570 wrist_2_joint=-0.000 wrist_3_joint=0.000
+pose A small: error_code=1 worst_joint_error=0.0083
+pose B: error_code=1 worst_joint_error=0.0099
+SPIKE_ITEM2=PASS (A=True B=True)
+SPIKE_ITEM3=FAIL reason=no_joint_states
+open: right=0.0400 left=0.0900 (command 0.04)
+closed: right=0.0000 left=0.0500 (command 0.0)
+SPIKE_ITEM3=PASS (moved=True mimic=True)
