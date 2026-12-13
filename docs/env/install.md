@@ -23,11 +23,11 @@ because a detached `nohup`/`systemd-run` job dies with its `wsl.exe` session (PF
 ```bash
 apt-get update
 apt-get install -y curl gnupg lsb-release software-properties-common mesa-utils \
-  build-essential cmake git python3-venv python3-pip scrot imagemagick
+  build-essential cmake git python3-venv python3-pip scrot imagemagick ffmpeg
 ```
 
-`mesa-utils` provides `glxinfo` used by the graphics check; `scrot`/`imagemagick` are only for
-screenshot evidence.
+`mesa-utils` provides `glxinfo` used by the graphics check; `scrot`/`imagemagick` capture screenshot
+evidence; `ffmpeg` (7:6.1.1-3ubuntu5) assembles the evidence clip from window grabs (PF-0-16).
 
 ## 2. ROS 2 Jazzy apt source
 

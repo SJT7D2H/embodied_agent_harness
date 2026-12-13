@@ -1,0 +1,102 @@
+# Phase 0 — exit-gate evidence
+
+Recorded 2026-12-14 on DESKTOP-R3V04NQ (Windows 11 25H2 · WSL 2.7.12.0 · Ubuntu 24.04.4 LTS).
+Stack: ROS 2 Jazzy, Gazebo Sim 8.15.0 (vendored via `ros_gz`), CycloneDDS. Commit of the evidence
+state: **7b7ab28** (`b6f3a8c` is the scaffolding commit before the smoke results landed).
+
+Machine-readable context: `docs/env/host.md`, `docs/env/install.md`, `docs/env/manifest.md`.
+
+## 0.4 — Six smoke tests
+
+| # | Smoke test | Verdict | Wall | Key number | Log |
+| --- | --- | --- | --- | --- | --- |
+| a | Talker / listener (topics + discovery) | **PASS** | 11 s | `echo_lines=8 listener_lines=5`, `ros2 node list` → `/talker` | `a_smoke.log` |
+| b | Fibonacci action: goal, feedback, result, **cancel** | **PASS** | 9 s | `goals_canceling=1`, `status=5` (CANCELED), `sequence=[0,1,1,2,3]` | `b_smoke.log` |
+| c1 | `gz sim` GUI on the reset world | **PASS** | — | window `1000x845`, renderer `D3D12 (NVIDIA GeForce RTX 4090 D)`, screenshot | `c_gui.log`, `c_gui.png` |
+| c2 | GPU lidar, server-only, `--headless-rendering` | **PASS** | — | `/lidar/points` frame `stamp sec:3 nsec:284000000`, `width: 640`, `point_step: 32`; teardown exits 139 (PF-0-06) | `c_headless.log` |
+| d1 | `gz_ros2_control` diff-drive demo, `TwistStamped` → odom | **PASS** | 16 s | travelled `0.612 m` vs `0.600 m` predicted (+2 %) | `d_smoke.log` |
+| d2 | `gz_ros2_control` cart demo, `FollowJointTrajectory` | **PASS** | 15 s | `slider_to_cart` `1.0000 → 1.2000` (Δ 0.2000) | `d_smoke.log` |
+| e | Nav2 loopback demo (no Gazebo) | **PASS** | 15 s | `NavigateToPose` `status=4`, 284 feedback messages, goal done in 2.9 s | `e_smoke.log` |
+| f | UR5e + MoveIt + Gazebo, plan and execute | **PASS** | 12 s | `error_code.val=1`, `planned_trajectory_points=16`, `move_action` up after 0.0 s, controllers active at 7 s | `f_smoke.log` |
+
+Notes that belong with those numbers:
+
+- **a** only passes with CycloneDDS. Fast DDS discovery is dead in this WSL instance (PF-0-04).
+- **b** needs the **C++** tutorial server; the Python one silently ignores cancellation (PF-0-09).
+- **c** GUI and headless were the first runs, before the timing wrapper existed, so their wall time is
+  not in the logs; the pass criteria are the renderer string, the window geometry, the screenshot and
+  the lidar frame contents.
+- **e** runs the **tb4** loopback variant and needs a manual `/initialpose`; the shipped tb3 variant
+  never recovers its `map` frame (PF-0-11).
+- **f** prints `Semantic description is not specified for the same robot as the URDF` and starts
+  RViz even with `launch_rviz:=false`; neither affects the motion result.
+
+## 0.8 — Reset check
+
+`scripts/reset_check.sh` → `docs/gates/phase-0/reset_check.log`:
+
+```
+RESET_CHECK=PASS verified=10/10
+```
+
+Ten consecutive resets through `ros_gz_interfaces/srv/ControlWorld`
+(`/world/phase0_reset_world/control`), each verified against `config/scene_registry.yaml` for 7
+entities (3 cubes, 2 tables, 2 trays) at 5 mm / 0.01 rad: `worst_dpos=0.0mm`, `worst_dyaw=0.0000rad`
+on every attempt. Two contract-vs-world defects were found and fixed on the way (PF-0-14, PF-0-15).
+
+## 0.5 — Robot spike (ADR-002)
+
+| Item | Verdict | Number | Wall |
+| --- | --- | --- | --- |
+| 1 base: 1 m + 90° | **PASS** | `dx=1.010 m` (err +10 mm), `dyaw=+1.581 rad` (err +11 mrad) | 14 s |
+| 2 arm: two named poses | **PASS** | pose A err 0.0083 rad, pose B err 0.0099 rad, both `error_code=1` | 11 s + retry |
+| 3 gripper: open/close | **PASS (mechanism only)** | `right 0.0400↔0.0000`, `left 0.0900↔0.0500`, mimic offset 0.05 m constant | 25 s |
+| 4 grasp: 5 trials | **NOT RUN** | needs the assembled arm+gripper → Phase 1A | — |
+| 5 RTF, 2 min headless | **PASS with caveat** | `rtf=1.03`, `sim_s=123.5 / wall_s=120.0` (headless cart scene) | 120 s |
+
+Candidate A is blocked: `ros-jazzy-kinova-gen3`, `ros-jazzy-gen3-lite`, `ros-jazzy-clearpath-robot`
+have no candidate in this apt index (`ros-jazzy-clearpath-simulator` 2.9.6 exists, the arm does not).
+
+## 0.6 — Repository, lint, tests
+
+| Check | Result |
+| --- | --- |
+| `colcon build --packages-select harness_core` | `Summary: 1 package finished [1.76s]`, `BUILD_RC=0` |
+| `colcon test --packages-select harness_core` | `Summary: 11 tests, 0 errors, 0 failures, 0 skipped` |
+| `pytest src/harness_core/test -q` | `11 passed in 0.02s` |
+| `pre-commit run --all-files` | ruff + ruff-format pass after their auto-fixes; **mypy skipped** (`no files to check`) — the hook's file pattern does not match `src/harness_core/harness_core` yet |
+| GitHub Actions | workflow written (`.github/workflows/ci.yml`, lint + `action-ros-ci` build/test job); **not executed on GitHub**: no `gh`, no git identity on the Windows side, no SSH key → "CI green on main" is **not proven** |
+
+## 0.1 / 0.2 — Host and WSL
+
+- `docs/env/host.md`: Ryzen 9 7900X, 64 GiB DDR5-5600, RTX 4090 D 24 564 MiB, Windows 11 Pro 25H2
+  `10.0.26200.9974`, driver `32.0.16.1088`, power plan "平衡".
+- Renderer after the fix: `D3D12 (NVIDIA GeForce RTX 4090 D)`, `Accelerated: yes`.
+- `.wslconfig` already carried `memory=48GB`, `swap=32GB`, `vmIdleTimeout=-1`,
+  `networkingMode=mirrored`; it was **not modified**.
+
+## 0.7 — Contract
+
+`docs/contract.md` + `config/scene_registry.yaml` (v0). The reset check consumed the registry and
+therefore exercised it; three cube `z` values were corrected from the estimate to the contact height
+(PF-0-14).
+
+## Evidence clip
+
+`docs/gates/phase-0/phase0_clip_7b7ab28.mp4` — 43.07 s, 1000×844, 646 frames, overlay
+`embodied_agent_harness  Phase 0  commit 7b7ab28`; content: the `gz_ros2_control` diff-drive demo
+driving squares in the Gazebo GUI (frame grab of the window itself, because `x11grab` of `:0` is
+black under WSLg). Still frame: `clip_frame.png`.
+
+## Gate verdict
+
+| Exit-gate line | Status |
+| --- | --- |
+| All six smoke tests pass | **met** (a–f, with the caveats above) |
+| Chosen robot passes items 1–3 and 5; item 4 recorded | **partially met** — items 1, 2, 5 pass; item 3 passes as mechanism only; item 4 not run (recorded in ADR-003) |
+| 10/10 verified resets | **met** |
+| CI green; ADR-001/002 merged; ADR-003 drafted | **partially met** — ADR-001 accepted, ADR-002 accepted, ADR-003 draft; CI green **not proven** (local build/tests/lint pass) |
+| Environment manifest v0 | **met** — `docs/env/manifest.md` (854 package lines, `ros2 doctor --report` included) |
+
+Open items carried into Phase 1A: mount the Robotiq 2F-85 on the UR5e with one URDF / MoveIt / control
+set; measure spike item 4; enable the mypy hook; run the CI workflow on GitHub once credentials exist.

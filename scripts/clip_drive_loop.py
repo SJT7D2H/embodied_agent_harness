@@ -3,13 +3,14 @@
 
 from __future__ import annotations
 
+import sys
 import time
 
 import rclpy
 from geometry_msgs.msg import TwistStamped
 from rclpy.node import Node
 
-LAPS = 2
+LAPS = int(sys.argv[1]) if len(sys.argv) > 1 else 2
 
 
 def main() -> None:

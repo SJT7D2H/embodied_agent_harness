@@ -266,3 +266,92 @@ Format: `templates/pitfall.md`. Everything here was found **by the agent** durin
 - prevention: log the raw tool output next to every verdict, and never grep a status word that is a
   prefix of another status word.
 - tags: bash, grep, lifecycle, tooling, methodology
+
+---
+
+### PF-0-13 · A single large joint-space jump aborts with `CONTROL_FAILED` (−4) on the UR5e demo
+- found_by: agent · step: 0.5 item 2 · date: 2026-12-14 · status: unreviewed
+- cost: ~20 min · seen: 2 · severity: medium · transferable: yes
+- symptom: MoveIt goal to pan 0.0 / lift −1.2 / elbow 0.8 / wrist_1 −1.0 / wrist_2 0 / wrist_3 0
+  returned `error_code=-4` (CONTROL_FAILED) with `worst_joint_error=0.8000 rad` — the elbow never
+  moved — while the next, smaller pose succeeded (`error_code=1`, 0.0090 rad). Reducing
+  `max_velocity_scaling_factor` from 0.3 to 0.2 did not change it.
+- cause: from the spawn/home pose (`shoulder_lift=-1.570 wrist_1=-1.570`) the planned trajectory asks
+  for a step the `scaled_joint_trajectory_controller` refuses to follow within its limits; the
+  controller aborts the whole trajectory instead of clipping it.
+- fix: send an intermediate target first (pose A became pan 0.30 / lift −0.50 / elbow 0.30 /
+  wrist_1 −0.50 → `error_code=1`, 0.0083 rad), then the far pose. Both then pass:
+  `SPIKE_ITEM2=PASS (A=True B=True)`.
+- earlier signal: the first goal's `error_code=-4` while planning had already succeeded — planning
+  failure and control failure are different numbers and should be read separately.
+- prevention: harness skill macros (Phase 1) emit waypoint chains, never one large joint jump; the
+  spike script now prints the initial joint vector before the first goal.
+- tags: moveit, ros2-control, ur, trajectory, control-failure
+
+---
+
+### PF-0-14 · `config/scene_registry.yaml` placed the cubes 25 mm too high, so the first reset "failed"
+- found_by: agent · step: 0.8 · date: 2026-12-14 · status: unreviewed
+- cost: ~15 min · seen: 1 · severity: medium · transferable: yes
+- symptom: `reset 1/10 rpc_ok=True worst_dpos=25.0mm ... red_cube:dpos=25.0mm` and `RESET_CHECK=FAIL
+  verified=9/10`, while attempts 2–10 were `0.0mm`. `gz model -m red_cube -p` showed
+  `[2.000000 -0.000000 0.772500]` but the registry said `z: 0.7975`.
+- cause: two drifts of the same number. The registry (a hand estimate) wrote table top 0.75 +
+  4.5 cm + 2.5 mm = 0.7975 instead of 0.75 + 2.25 cm = 0.7725; the world SDF copied that value, so
+  each cube spawned 25 mm in the air, fell, and settled at 0.7725. A reset restores the *spawn* pose,
+  so the check compared a falling cube against a settled contract value.
+- fix: registry `initial_pose` `z` → `0.7725 / 0.7700 / 0.7750` and the three `<pose>` lines in
+  `simulation/worlds/phase0_reset_world.sdf` to the same values, so the declared initial state is a
+  resting state; `gz sdf --check` → `Valid.`; `RESET_CHECK=PASS verified=10/10`.
+- earlier signal: one attempt failing with exactly one entity and exactly 25 mm — a round number that
+  matches a cube half-edge plus a 2.5 mm habit, not a physics effect.
+- prevention: the reset check reads the contract file, not the world; a contract that disagrees with
+  the world fails the check by design.
+- tags: gazebo, reset, contract, registry, calibration
+
+---
+
+### PF-0-15 · `pose/info` never bridged to `tf2_msgs/TFMessage`; read poses with `gz model -p` instead
+- found_by: agent · step: 0.8 · date: 2026-12-14 · status: unreviewed
+- cost: ~25 min · seen: 1 · severity: medium · transferable: yes
+- symptom: `parameter_bridge` with
+  `/world/phase0_reset_world/pose/info@tf2_msgs/msg/TFMessage` logged only
+  `Creating ROS->GZ service bridge [/world/phase0_reset_world/control …]` and
+  `Creating GZ->ROS Bridge: [/clock …]`; the ROS topic stayed silent, so the checker saw
+  `missing_in_pose_info` for all 7 entities while the reset RPC itself returned `ok=True`.
+- cause: the bridge silently skipped the `pose/info` entry (no error line). Not isolated further — the
+  gz topic only advertises itself once something subscribes, and the bridge did not retry.
+- fix: read poses without DDS: `gz model -m <name> -p` prints
+  `- Pose [ XYZ (m) ] [ RPY (rad) ]:` followed by two numeric triplets, which the checker parses
+  (`[2.000000 -0.000000 0.772500]` / `[0.000000 0.000000 0.150000]`). Reset still goes through the
+  ROS service, so the control path stays exercised.
+- earlier signal: the bridge's own startup log lists exactly which bridges it created — counting them
+  against the requested list takes two seconds.
+- prevention: `scripts/reset_check.sh` prints the `gz model` output for the first failing entity; the
+  bridge is kept only for `/clock` and the control service.
+- tags: ros_gz, bridge, tf2, gazebo, pose-readout
+
+---
+
+### PF-0-16 · A screen recording of WSLg is black, and libx264 refuses odd image heights
+- found_by: agent · step: exit gate (clip) · date: 2026-12-14 · status: unreviewed
+- cost: ~30 min · seen: 3 · severity: low · transferable: yes
+- symptom: three failures in a row. (1) `ffmpeg -f x11grab -i :0.0` produced a 34 s clip whose frames
+  were **pure black** apart from the drawtext overlay — the Gazebo window was alive on the same
+  display. (2) A per-frame grab loop with `import -window "$WID"` hung forever because `$WID` was
+  empty and `import` then waits for an interactive window pick (`pgrep` showed
+  `import -window  -silent /tmp/clipframes/f_00001.png`). (3) Encoding 1000×845 PNGs failed:
+  `[libx264 @ …] height not divisible by 2 (1000x845)`, which surfaced as
+  `Error while filtering: Generic error in an external library` — a misleading message.
+- cause: WSLg presents windows through D3D12 surfaces that the X root pixmap does not contain, so
+  `x11grab` of `:0` sees nothing; `import` needs an explicit window id; yuv420p requires even
+  dimensions.
+- fix: poll `xwininfo -root -tree | grep -m1 'Gazebo Sim'` for the id, grab the window with
+  `import -window <id>` at ~15 fps (646 frames), validate each PNG with `identify`, renumber
+  contiguously, then encode with `-vf "scale=trunc(iw/2)*2:trunc(ih/2)*2,drawtext=…"` →
+  `phase0_clip_7b7ab28.mp4`, 43.07 s, 1000×844, 646 frames, 369 KB.
+- earlier signal: the first clip's 44 KB size for 34 s of a busy simulator was already too small; a
+  mostly-static clip of a moving robot should be one to two orders of magnitude bigger.
+- prevention: `scripts/` gets a `make_clip.sh` that asserts `nframes >= 10` and re-encodes only after
+  `identify` passes; odd-sized windows are always scaled to even dimensions.
+- tags: wslg, x11, ffmpeg, screenshot, video
