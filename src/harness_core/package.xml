@@ -7,7 +7,7 @@
     Pure-Python harness logic (plan models, validation, policy, metrics, retrieval).
     No rclpy imports, so it can be unit-tested without ROS or a simulator.
   </description>
-  <maintainer email="sjt@localhost">SJT</maintainer>
+  <maintainer email="SJT7D2H@users.noreply.github.com">SJT</maintainer>
   <license>Apache-2.0</license>
 
   <test_depend>python3-pytest</test_depend>
