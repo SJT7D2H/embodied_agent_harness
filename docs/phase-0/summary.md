@@ -3,7 +3,7 @@
 **What was done.** The ROS 2 Jazzy + Gazebo Harmonic 8.15.0 toolchain was brought up on this machine;
 the experiment contract and scene registry were written; the repository skeleton (ruff, mypy,
 pre-commit, GitHub Actions) was created; six smoke tests, a 10/10 reset verification and one robot
-spike were run, each with evidence and 23 recorded pitfalls.
+spike were run, each with evidence and 24 recorded pitfalls.
 
 **Result.** Smoke a–f all pass; resets 10/10 (7 entities, 5 mm / 0.01 rad); spike items 1, 2, 3 and 5
 pass, and item 4 is 5/5: five grasp trials on an isolated Robotiq-pattern gripper, each lifting a
@@ -14,11 +14,12 @@ is the first task of Phase 1A.
 **Known limits (stated, not hidden).**
 1. Fast DDS node discovery is completely broken in this WSL instance; CycloneDDS makes smoke a pass in
    11 s (PF-0-04).
-2. "CI green on main" is proven only by the workflow run linked from the gate file; local `colcon
-   build`, `colcon test` (11/11), `pytest` (11 passed) and `pre-commit` (ruff, ruff-format, mypy all
-   pass) are recorded separately.
-3. `ur_sim_control.launch.py` has no headless switch, so the first RTF measurement was taken on the
-   headless `gz_ros2_control` cart scene: `rtf=1.03` over 120 s.
+2. "CI green on main" is **not proven**: the workflow exists, but it has never run on GitHub (no
+   credentials; PF-0-19). Local `colcon build`, `colcon test` (11/11), `pytest` (11 passed) and
+   `pre-commit` (ruff, ruff-format, mypy all pass) are recorded separately.
+3. `ur_sim_control.launch.py` does expose `gazebo_gui:=false`, but the headless UR5e scene segfaults
+   in `GazeboSimSystem::write` before the first `/clock` sample (PF-0-24); the RTF number is therefore
+   taken on the headless `gz_ros2_control` cart scene: `rtf=1.03` over 120 s.
 
 **Next (first task of Phase 1A).** Mount the Robotiq 2F-85 on the UR5e — one URDF, one MoveIt config,
 one `ros2_control` set — then repeat the five grasp trials on the assembled robot and freeze ADR-003

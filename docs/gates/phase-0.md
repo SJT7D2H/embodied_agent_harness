@@ -52,7 +52,7 @@ on every attempt. Two contract-vs-world defects were found and fixed on the way 
 | 2 arm: two named poses | **PASS** | pose A err 0.0083 rad, pose B err 0.0099 rad, both `error_code=1` | 11 s + retry |
 | 3 gripper: open/close | **PASS** | action interface `FollowJointTrajectory`; `right 0.0048↔0.0000`, `left 0.0048↔0.0000`, all 4 goals `error_code=0` | 25 s + 12 s |
 | 4 grasp: 5 trials | **PASS 5/5** | lift `0.0511–0.0512 m`, hold 10 s, slip `0.0000 m`; 45 mm / 80 g cube, friction `mu=1.0` | ~75 s |
-| 5 RTF, 2 min headless | **PASS with caveat** | `rtf=1.03`, `sim_s=123.5 / wall_s=120.0` (headless cart scene) | 120 s |
+| 5 RTF, 2 min headless | **PASS with caveat** | `rtf=1.03`, `sim_s=123.5 / wall_s=120.0` (headless cart scene); the headless UR5e scene segfaults in `GazeboSimSystem::write` before `/clock` (PF-0-24), so the arm number is carried into Phase 1A | 120 s |
 
 Candidate A is blocked: `ros-jazzy-kinova-gen3`, `ros-jazzy-gen3-lite`, `ros-jazzy-clearpath-robot`
 have no candidate in this apt index (`ros-jazzy-clearpath-simulator` 2.9.6 exists, the arm does not).
@@ -99,6 +99,7 @@ black under WSLg). Still frame: `clip_frame.png`.
 | Environment manifest v0 | **met** — `docs/env/manifest.md` (854 package lines, `ros2 doctor --report` included) |
 
 Open items carried into Phase 1A: mount the Robotiq 2F-85 on the UR5e with one URDF / MoveIt / control
-set and repeat the grasp trials on the assembled robot; run the CI workflow on GitHub once credentials
-exist. The isolated rig is `simulation/gripper_rig/`, its controllers are in
-`config/gripper_rig_controllers.yaml`, and the evidence is `docs/gates/phase-0/spike_gripper.json`.
+set and repeat the grasp trials on the assembled robot; measure the arm-scene RTF (PF-0-24); run the CI
+workflow on GitHub once credentials exist. The isolated rig is `simulation/gripper_rig/`, its
+controllers are in `config/gripper_rig_controllers.yaml`, and the evidence is
+`docs/gates/phase-0/spike_gripper.json`.

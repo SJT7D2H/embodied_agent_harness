@@ -518,3 +518,29 @@ Format: `templates/pitfall.md`. Everything here was found **by the agent** durin
 - prevention: link inertias are computed, not guessed; the rig URDF is kept next to `cube.sdf` and
   re-spawned by `scripts/restart_rig.sh`.
 - tags: gazebo, urdf, inertia, physics
+
+---
+
+### PF-0-24 · Headless UR5e scene segfaults inside `GazeboSimSystem::write` before any `/clock` sample
+- found_by: agent · step: 0.5 (item 5, arm scene) · date: 2026-12-14 · status: unreviewed
+- cost: ~15 min (unresolved) · seen: 1 · severity: medium · transferable: yes
+- symptom: `ros2 launch ur_simulation_gz ur_sim_control.launch.py ur_type:=ur5e gazebo_gui:=false
+  launch_rviz:=false` died after the first controller write:
+  `[gazebo-5] #0 Object "/opt/ros/jazzy/lib/libgz_hardware_plugins.so" … in
+  gz_ros2_control::GazeboSimSystem::write(...)` then
+  `[gazebo-5] Segmentation fault (Address not mapped to object [0x8])` and
+  `[ERROR] [gazebo-5]: process has died [pid 12057, exit code 139, cmd 'ruby … gz sim -s -r -v 4
+  empty.sdf --force-version 8']`. The spawner then failed three times:
+  `Failed getting a result from calling /controller_manager/switch_controller in 10.0` /
+  `RuntimeError: Could not successfully call service /controller_manager/switch_controller after 3
+  attempts`. `scripts/spike_rtf_ur.py` printed `FAIL: no /clock samples`.
+- cause: not isolated. The crash is in the hardware write path of `gz_ros2_control` with the stock
+  `ur_gz.urdf.xacro` and `scaled_joint_trajectory_controller`, not in the RTF probe. It may be
+  specific to the headless (`-s`) path or to this Jazzy/Harmonic build; the GUI path was not tried.
+- fix: not fixed. Item 5 stays measured on the headless `gz_ros2_control` cart scene (`rtf=1.03`,
+  120 s), and the arm-scene number is carried as an open Phase 1A item.
+- earlier signal: the crash stack names `GazeboSimSystem::write` as frame #0, so the fault is in the
+  control write, not in spawning or the world.
+- prevention: `scripts/spike_rtf_ur.sh` keeps the launch log in `.tmp/ur_rtf.log`; the gate records
+  the caveat instead of silently substituting the cart number.
+- tags: ur5e, gz_ros2_control, segfault, headless, rtf
