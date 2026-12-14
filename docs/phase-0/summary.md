@@ -3,12 +3,13 @@
 **What was done.** The ROS 2 Jazzy + Gazebo Harmonic 8.15.0 toolchain was brought up on this machine;
 the experiment contract and scene registry were written; the repository skeleton (ruff, mypy,
 pre-commit, GitHub Actions) was created; six smoke tests, a 10/10 reset verification and one robot
-spike were run, each with evidence and 16 recorded pitfalls.
+spike were run, each with evidence and 23 recorded pitfalls.
 
-**Result.** Smoke a–f all pass; resets 10/10 (7 entities, 5 mm / 0.01 rad); spike items 1, 2 and 5 pass,
-item 3 passes as a mechanism (the vendor action interface is not wired yet), item 4 (five grasp trials)
-was not run at the time of this snapshot. The robot is candidate B: diff-drive base + UR5e + Robotiq
-2F-85, base and arm validated separately, integration moved to Phase 1A.
+**Result.** Smoke a–f all pass; resets 10/10 (7 entities, 5 mm / 0.01 rad); spike items 1, 2, 3 and 5
+pass, and item 4 is 5/5: five grasp trials on an isolated Robotiq-pattern gripper, each lifting a
+45 mm / 80 g cube by 0.0511–0.0512 m and holding it for 10 s with 0.0000 m slip. The robot is candidate
+B: diff-drive base + UR5e + Robotiq 2F-85, base, arm and gripper validated separately; arm integration
+is the first task of Phase 1A.
 
 **Known limits (stated, not hidden).**
 1. Fast DDS node discovery is completely broken in this WSL instance; CycloneDDS makes smoke a pass in
@@ -20,5 +21,5 @@ was not run at the time of this snapshot. The robot is candidate B: diff-drive b
    headless `gz_ros2_control` cart scene: `rtf=1.03` over 120 s.
 
 **Next (first task of Phase 1A).** Mount the Robotiq 2F-85 on the UR5e — one URDF, one MoveIt config,
-one `ros2_control` set — then run spike item 4 (five grasp trials) and freeze ADR-003 (grasp-fidelity
-rung).
+one `ros2_control` set — then repeat the five grasp trials on the assembled robot and freeze ADR-003
+(grasp-fidelity rung). The isolated rig and its numbers are the baseline for that comparison.

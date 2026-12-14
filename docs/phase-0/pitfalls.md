@@ -355,3 +355,166 @@ Format: `templates/pitfall.md`. Everything here was found **by the agent** durin
 - prevention: `scripts/` gets a `make_clip.sh` that asserts `nframes >= 10` and re-encodes only after
   `identify` passes; odd-sized windows are always scaled to even dimensions.
 - tags: wslg, x11, ffmpeg, screenshot, video
+
+---
+
+### PF-0-17 · Controllers claimed the joints but nothing moved; JTC was the only actuating controller
+- found_by: agent · step: 0.5 (item 3/4 rig) · date: 2026-12-14 · status: unreviewed
+- cost: ~60 min · seen: 4 · severity: high · transferable: yes
+- symptom: three controller configurations, all "active" with the command interface claimed
+  (`ros2 control list_hardware_interfaces` → `right_finger_joint/position [available] [claimed]`),
+  yet `ros2 topic echo /joint_states` kept returning `position: [0.0, 0.0, 0.0]`. With
+  `position_controllers/GripperActionController` the goal was accepted
+  (`[gripper_controller]: Received & accepted new action goal`) and then never produced a result;
+  `ros2 action send_goal …` hung after `--- close ---`. With
+  `position_controllers/JointGroupPositionController` on `lift_joint`, publishing
+  `Float64MultiArray(data=[0.05])` also left the joint at `-1.2e-14`. The controller itself warned:
+  `[WARN] [gripper_controller]: [Deprecated]: the 'position_controllers/GripperActionController' and
+  'effort_controllers::GripperActionController' controllers are replaced by
+  'parallel_gripper_controllers/GripperActionController' controller`.
+- cause: two layers. (1) The deprecated gripper controller is non-functional in this Jazzy build
+  (`ros2_controllers` 4.43.1); `parallel_gripper_controllers` has no Jazzy package
+  (`apt-cache policy ros-jazzy-parallel-gripper-controllers` → no candidate). (2)
+  `JointGroupPositionController` did not drive a prismatic joint on this `gz_ros2_control` setup,
+  while `joint_trajectory_controller/JointTrajectoryController` did (the same controller type that
+  smoke d used for the cart). The CLI `ros2 action send_goal` YAML also turned
+  `joint_names: [lift_joint]` into a string, producing
+  `[ERROR] [lift_controller]: Joints on incoming trajectory don't match the controller joints.`
+- fix: both rig joints use `joint_trajectory_controller/JointTrajectoryController`, driven by
+  `control_msgs/action/FollowJointTrajectory` goals built as real ROS messages (not CLI YAML):
+  `right 0.0048↔0.0000`, `left 0.0048↔0.0000`, all goals `error_code=0`.
+- earlier signal: a controller that reports `active` and claims the interface but leaves
+  `/joint_states` unchanged for 1 s is not actuating — check the joint state, not the controller
+  state. The deprecation warning is an explicit "this path is dead" signal.
+- prevention: `scripts/spike_gripper_grasp.py` asserts the measured joint position after every goal;
+  item 3 records the four goal results in `docs/gates/phase-0/spike_gripper.json`.
+- tags: ros2_control, gz_ros2_control, gripper, action, jazzy
+
+---
+
+### PF-0-18 · mypy hook matched nothing (`Skipped`) because the `files` regex listed modules, not the package
+- found_by: agent · step: 0.6 · date: 2026-12-14 · status: unreviewed
+- cost: ~20 min · seen: 2 · severity: medium · transferable: yes
+- symptom: `pre-commit run --all-files` ended with `mypy...Skipped` / `(no files to check)` while
+  `pyproject.toml` declared `files = ["src/harness_core/harness_core"]`; the hook had
+  `files: ^src/harness_core/harness_core/(metrics|plan|validate|policy|retrieval)/`, a list of
+  subpackages that did not include the top-level `metrics.py` etc.
+- cause: the hook-level `files` regex is a filter on changed paths; naming five subdirectories
+  excluded every module at the package root, so mypy was never invoked.
+- fix: `.pre-commit-config.yaml` → `files: ^src/harness_core/harness_core/.*\.py$`; re-run
+  `pre-commit run --all-files` → `ruff Passed`, `ruff-format Passed`, `mypy Passed`.
+- earlier signal: `Skipped (no files to check)` is a failure of the hook wiring, not a pass; treat
+  "skipped" as red in CI.
+- prevention: the CI lint job runs `pre-commit run --all-files --show-diff-on-failure`; a skipped
+  hook is visible in the log and the gate records it.
+- tags: pre-commit, mypy, ci, lint
+
+---
+
+### PF-0-19 · GitHub device flow is rate-limited (`slow_down`), and a successful authorization is lost if the gh process dies
+- found_by: agent · step: GitHub publish · date: 2026-12-14 · status: unreviewed
+- cost: ~50 min (unresolved) · seen: 6 · severity: high · transferable: yes
+- symptom: `GH_PROMPT_DISABLED=1 gh auth login --hostname github.com --git-protocol https --web
+  --scopes 'repo,workflow,read:org,gist'` printed a code, the Edge page accepted it once
+  (`0336-7926`, account `SJT7D2H`, "Congratulations, you're all set!"), but the running gh process
+  had already been killed with its tmux/`wsl -- bash -lc` session, so `gh auth status` said
+  `You are not logged into any GitHub hosts` and `~/.config/gh` did not exist. Later codes
+  (`97B2-2EDC`, `A919-4E00`, `172E-E6C7`, `9A11-DA5C`) all landed on
+  `https://github.com/login/device/failure?reason=not_found`, and the log ended with
+  `failed to authenticate via web browser: Too many requests have been made in the same timeframe.
+  (slow_down)` followed by `DONE=True`.
+- cause: the device-flow code is bound to the live gh polling session; gh exits on `slow_down`, and
+  GitHub then invalidates the pending code. Backgrounding gh in tmux under `wsl -- bash -lc` also
+  loses the process when the WSL session ends (PF-0-02).
+- fix: not fixed yet. A single foreground gh run, entered within the code lifetime, is required;
+  otherwise a PAT (`repo` + `workflow`) or an SSH key plus a web-created empty repository is the
+  fallback. Do not create a PAT without the owner's consent.
+- earlier signal: the first authorization succeeded but `gh auth status` was never checked
+  immediately afterwards; one `gh auth status` would have shown the token was never written.
+- prevention: after any device authorization, the first command is `gh auth status`; the publish
+  step is not marked done until it prints the account.
+- tags: github, gh, auth, device-flow, rate-limit
+
+---
+
+### PF-0-20 · `time.sleep()` around a goal read a stale `/joint_states` sample and made a moving lift look frozen
+- found_by: agent · step: 0.5 (item 4 rig) · date: 2026-12-14 · status: unreviewed
+- cost: ~25 min · seen: 3 · severity: medium · transferable: yes
+- symptom: after `send_goal` for `lift_joint` to `0.05`, the script slept 1.5 s and printed
+  `after lift: {'lift_joint': -1.235652477327965e-14}`, apparently proving the lift never moved.
+  At the same moment `gz model -m gripper_rig -l gripper_body` printed
+  `- Pose [ XYZ (m) ] … [0.000000 0.000000 0.170000]` — the body was 50 mm higher (0.12 → 0.17).
+- cause: the subscription callback only runs inside `rclpy.spin_once`/`spin_until_future_complete`;
+  `time.sleep()` does not spin, so `latest` stayed at the pre-goal value. The first goal's
+  `spin_until_future_complete` had already returned before the trajectory finished, and the later
+  read never refreshed.
+- fix: `spin_for(seconds)` loops `rclpy.spin_once(timeout_sec=0.05)` until the deadline;
+  `wait_until(joint, predicate)` polls the measured position before declaring a state.
+- earlier signal: a joint state that is bit-identical to the previous sample across a commanded
+  move is stale, not physics.
+- prevention: the spike script reads positions only through `spin_for`; the JSON stores the
+  measured `finger_after_close` next to every trial.
+- tags: rclpy, executor, joint-states, timing
+
+---
+
+### PF-0-21 · `set_pose` teleports position but keeps velocity; a cube that had fallen off the table kept falling after reset
+- found_by: agent · step: 0.5 (item 4 rig) · date: 2026-12-14 · status: unreviewed
+- cost: ~20 min · seen: 2 · severity: medium · transferable: yes
+- symptom: trial log `trial 1: start=-3.4000 …`, and `gz model -m cube -p` later returned
+  `[0.000000 -2952.900000 -6211.920000]`. The cube had been moved to `y=0.20` (the table is
+  0.40 × 0.40 m, so that is its edge), fell, and every `set_pose` to `(0, 0, 0.0225)` restored the
+  position but not the downward velocity — it left again immediately.
+- cause: `/world/gripper_rig/set_pose` (`gz.msgs.Pose`) sets pose only; linear/angular velocity
+  survive. A fast-falling body therefore cannot be reset this way, and an edge placement silently
+  drops it off the table.
+- fix: reset by removing and re-creating the entity:
+  `gz service -s /world/gripper_rig/remove --reqtype gz.msgs.Entity --reptype gz.msgs.Boolean
+  --req 'name: "cube", type: 2'` then
+  `ros2 run ros_gz_sim create -world gripper_rig -name cube -file simulation/gripper_rig/cube.sdf
+  -x 0 -y 0 -z 0.0225` → cube rests at `0.0239`. All five trials then start at `0.0245–0.0246`.
+- earlier signal: `start=-3.4` at a pose that was just teleported to `0.0225` means the reset did
+  not include velocity.
+- prevention: `create_cube()`/`remove_cube()` are the only reset path; the SDF cube is spawned
+  inside the table, never at its edge.
+- tags: gazebo, set_pose, physics, reset, cube
+
+---
+
+### PF-0-22 · `ros2 control` lost the controller-manager service; RTPS reported a payload/history mismatch
+- found_by: agent · step: 0.5 (item 4 rig) · date: 2026-12-14 · status: unreviewed
+- cost: ~20 min · seen: 2 · severity: medium · transferable: yes
+- symptom: `ros2 control list_controllers` printed only
+  `[INFO] [_ros2cli_6984]: waiting for service /controller_manager/list_controllers to become
+  available...` while the controllers were running; the launch log carried
+  `[RTPS_READER_HISTORY Error] Change payload size of '24' bytes is larger than the history payload
+  size of '11' bytes and cannot be resized. -> Function can_change_be_added_nts`.
+- cause: default Fast DDS discovery in this WSL instance is unreliable (PF-0-04); the controller
+  manager was alive in the Gazebo process but its service was not discoverable from a new CLI node.
+- fix: export `RMW_IMPLEMENTATION=rmw_cyclonedds_cpp` and
+  `ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST` for the launch **and** every client; then
+  `ros2 control list_controllers` returns all three controllers `active` in under 10 s.
+- earlier signal: any `waiting for service … to become available` longer than a few seconds on a
+  live controller manager is discovery, not a missing node.
+- prevention: `scripts/restart_rig.sh` exports both variables before `ros2 launch`; probes use the
+  same two exports.
+- tags: ros2, dds, cyclone, discovery, controller-manager
+
+---
+
+### PF-0-23 · Gazebo rejected the finger links with `invalid inertia`; the three moments violated the triangle inequality
+- found_by: agent · step: 0.5 (item 3/4 rig) · date: 2026-12-14 · status: unreviewed
+- cost: ~10 min · seen: 1 · severity: low · transferable: yes
+- symptom: `[Err] [UserCommands.cc:927] Error Code 19: Msg: A link named finger_left has invalid
+  inertia.` and the same for `finger_right`; the model spawned but the controller manager never
+  came up.
+- cause: the hand-written inertia `ixx=0.00002, iyy=0.000028, izz=0.000005` fails the physical
+  constraint `ixx + izz >= iyy` (`2e-5 + 5e-6 = 2.5e-5 < 2.8e-5`). A 0.02 × 0.012 × 0.08 m box at
+  0.05 kg gives `ixx=2.72e-5, iyy=2.83e-5, izz=2.27e-6`.
+- fix: use the box formulas `m/12·(b²+c²)` etc.; after the correction the spawn log has no inertia
+  errors and `gz_ros2_control` loads.
+- earlier signal: one `Err` line during spawn is enough — Gazebo does not say which inequality
+  failed, but the numbers are checkable by hand.
+- prevention: link inertias are computed, not guessed; the rig URDF is kept next to `cube.sdf` and
+  re-spawned by `scripts/restart_rig.sh`.
+- tags: gazebo, urdf, inertia, physics

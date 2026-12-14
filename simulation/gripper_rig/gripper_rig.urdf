@@ -1,0 +1,133 @@
+<?xml version="1.0"?>
+<robot name="gripper_rig">
+  <link name="base">
+    <visual>
+      <geometry><box size="0.10 0.14 0.02"/></geometry>
+      <origin xyz="0 0 0.01"/>
+    </visual>
+    <collision>
+      <geometry><box size="0.10 0.14 0.02"/></geometry>
+      <origin xyz="0 0 0.01"/>
+    </collision>
+    <inertial>
+      <origin xyz="0 0 0.01"/>
+      <mass value="2.0"/>
+      <inertia ixx="0.00333" ixy="0" ixz="0" iyy="0.00173" iyz="0" izz="0.00493"/>
+    </inertial>
+  </link>
+
+  <link name="column">
+    <visual>
+      <geometry><box size="0.04 0.04 0.075"/></geometry>
+      <origin xyz="0 0 0.0575"/>
+    </visual>
+    <inertial>
+      <origin xyz="0 0 0.0575"/>
+      <mass value="0.3"/>
+      <inertia ixx="0.000163" ixy="0" ixz="0" iyy="0.000163" iyz="0" izz="0.00008"/>
+    </inertial>
+  </link>
+  <joint name="base_to_column" type="fixed">
+    <parent link="base"/>
+    <child link="column"/>
+    <origin xyz="0 0 0.02"/>
+  </joint>
+
+  <link name="gripper_body">
+    <visual>
+      <geometry><box size="0.06 0.10 0.05"/></geometry>
+      <origin xyz="0 0 0"/>
+    </visual>
+    <collision>
+      <geometry><box size="0.06 0.10 0.05"/></geometry>
+      <origin xyz="0 0 0"/>
+    </collision>
+    <inertial>
+      <mass value="0.5"/>
+      <inertia ixx="0.0006" ixy="0" ixz="0" iyy="0.00025" iyz="0" izz="0.00057"/>
+    </inertial>
+  </link>
+  <joint name="lift_joint" type="prismatic">
+    <parent link="base"/>
+    <child link="gripper_body"/>
+    <origin xyz="0 0 0.12" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="0" upper="0.08" effort="100" velocity="0.1"/>
+  </joint>
+
+  <link name="finger_right">
+    <visual>
+      <geometry><box size="0.02 0.012 0.08"/></geometry>
+      <origin xyz="0 0 0"/>
+      <material name="grey"><color rgba="0.2 0.2 0.2 1"/></material>
+    </visual>
+    <collision>
+      <geometry><box size="0.02 0.012 0.08"/></geometry>
+      <origin xyz="0 0 0"/>
+    </collision>
+    <inertial>
+      <mass value="0.05"/>
+      <inertia ixx="0.0000272" ixy="0" ixz="0" iyy="0.0000283" iyz="0" izz="0.00000227"/>
+    </inertial>
+  </link>
+  <joint name="right_finger_joint" type="prismatic">
+    <parent link="gripper_body"/>
+    <child link="finger_right"/>
+    <origin xyz="0 -0.033 -0.07" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-0.005" upper="0.02" effort="100" velocity="0.1"/>
+  </joint>
+
+  <link name="finger_left">
+    <visual>
+      <geometry><box size="0.02 0.012 0.08"/></geometry>
+      <origin xyz="0 0 0"/>
+      <material name="grey"><color rgba="0.2 0.2 0.2 1"/></material>
+    </visual>
+    <collision>
+      <geometry><box size="0.02 0.012 0.08"/></geometry>
+      <origin xyz="0 0 0"/>
+    </collision>
+    <inertial>
+      <mass value="0.05"/>
+      <inertia ixx="0.0000272" ixy="0" ixz="0" iyy="0.0000283" iyz="0" izz="0.00000227"/>
+    </inertial>
+  </link>
+  <joint name="left_finger_joint" type="prismatic">
+    <mimic joint="right_finger_joint" multiplier="1.0" offset="0.0"/>
+    <parent link="gripper_body"/>
+    <child link="finger_left"/>
+    <origin xyz="0 0.033 -0.07" rpy="0 0 3.1415926535"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-0.005" upper="0.02" effort="100" velocity="0.1"/>
+  </joint>
+
+  <ros2_control name="GazeboSystem" type="system">
+    <hardware>
+      <plugin>gz_ros2_control/GazeboSimSystem</plugin>
+    </hardware>
+    <joint name="lift_joint">
+      <command_interface name="position"/>
+      <state_interface name="position"><param name="initial_value">0.0</param></state_interface>
+      <state_interface name="velocity"/>
+      <state_interface name="effort"/>
+    </joint>
+    <joint name="right_finger_joint">
+      <command_interface name="position"/>
+      <state_interface name="position"><param name="initial_value">0.0</param></state_interface>
+      <state_interface name="velocity"/>
+      <state_interface name="effort"/>
+    </joint>
+    <joint name="left_finger_joint">
+      <state_interface name="position"/>
+      <state_interface name="velocity"/>
+      <state_interface name="effort"/>
+    </joint>
+  </ros2_control>
+
+  <gazebo>
+    <plugin filename="gz_ros2_control-system" name="gz_ros2_control::GazeboSimROS2ControlPlugin">
+      <parameters>$(arg controllers_yaml)</parameters>
+    </plugin>
+  </gazebo>
+</robot>

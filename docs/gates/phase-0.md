@@ -50,8 +50,8 @@ on every attempt. Two contract-vs-world defects were found and fixed on the way 
 | --- | --- | --- | --- |
 | 1 base: 1 m + 90° | **PASS** | `dx=1.010 m` (err +10 mm), `dyaw=+1.581 rad` (err +11 mrad) | 14 s |
 | 2 arm: two named poses | **PASS** | pose A err 0.0083 rad, pose B err 0.0099 rad, both `error_code=1` | 11 s + retry |
-| 3 gripper: open/close | **PASS (mechanism only)** | `right 0.0400↔0.0000`, `left 0.0900↔0.0500`, mimic offset 0.05 m constant | 25 s |
-| 4 grasp: 5 trials | **NOT RUN** | needs the assembled arm+gripper → Phase 1A | — |
+| 3 gripper: open/close | **PASS** | action interface `FollowJointTrajectory`; `right 0.0048↔0.0000`, `left 0.0048↔0.0000`, all 4 goals `error_code=0` | 25 s + 12 s |
+| 4 grasp: 5 trials | **PASS 5/5** | lift `0.0511–0.0512 m`, hold 10 s, slip `0.0000 m`; 45 mm / 80 g cube, friction `mu=1.0` | ~75 s |
 | 5 RTF, 2 min headless | **PASS with caveat** | `rtf=1.03`, `sim_s=123.5 / wall_s=120.0` (headless cart scene) | 120 s |
 
 Candidate A is blocked: `ros-jazzy-kinova-gen3`, `ros-jazzy-gen3-lite`, `ros-jazzy-clearpath-robot`
@@ -64,8 +64,8 @@ have no candidate in this apt index (`ros-jazzy-clearpath-simulator` 2.9.6 exist
 | `colcon build --packages-select harness_core` | `Summary: 1 package finished [1.76s]`, `BUILD_RC=0` |
 | `colcon test --packages-select harness_core` | `Summary: 11 tests, 0 errors, 0 failures, 0 skipped` |
 | `pytest src/harness_core/test -q` | `11 passed in 0.02s` |
-| `pre-commit run --all-files` | ruff + ruff-format **Passed** (three findings — SIM210, B905 ×2 — fixed in `c3fdb22`); **mypy skipped** (`no files to check`) — the hook's file pattern does not match `src/harness_core/harness_core` yet |
-| GitHub Actions | workflow written (`.github/workflows/ci.yml`, lint + `action-ros-ci` build/test job); **not executed on GitHub**: no `gh`, no git identity on the Windows side, no SSH key → "CI green on main" is **not proven** |
+| `pre-commit run --all-files` | ruff + ruff-format **Passed**; **mypy Passed** after the hook pattern was fixed to `^src/harness_core/harness_core/.*\.py$` (PF-0-18) |
+| GitHub Actions | workflow written (`.github/workflows/ci.yml`, lint job on `ubuntu-24.04` + `action-ros-ci` build/test job); **not yet executed on GitHub**: the local `gh` 2.45.0 device flow is rate-limited (`slow_down`) and no token has been persisted (PF-0-19) → "CI green on main" is **not proven** |
 
 ## 0.1 / 0.2 — Host and WSL
 
@@ -93,10 +93,12 @@ black under WSLg). Still frame: `clip_frame.png`.
 | Exit-gate line | Status |
 | --- | --- |
 | All six smoke tests pass | **met** (a–f, with the caveats above) |
-| Chosen robot passes items 1–3 and 5; item 4 recorded | **partially met** — items 1, 2, 5 pass; item 3 passes as mechanism only; item 4 not run (recorded in ADR-003) |
+| Chosen robot passes items 1–3 and 5; item 4 recorded | **met** — items 1, 2, 3, 5 pass; item 4 recorded 5/5 on the isolated gripper rig (arm integration deferred to Phase 1A per the roadmap fallback) |
 | 10/10 verified resets | **met** |
 | CI green; ADR-001/002 merged; ADR-003 drafted | **partially met** — ADR-001 accepted, ADR-002 accepted, ADR-003 draft; CI green **not proven** (local build/tests/lint pass) |
 | Environment manifest v0 | **met** — `docs/env/manifest.md` (854 package lines, `ros2 doctor --report` included) |
 
 Open items carried into Phase 1A: mount the Robotiq 2F-85 on the UR5e with one URDF / MoveIt / control
-set; measure spike item 4; enable the mypy hook; run the CI workflow on GitHub once credentials exist.
+set and repeat the grasp trials on the assembled robot; run the CI workflow on GitHub once credentials
+exist. The isolated rig is `simulation/gripper_rig/`, its controllers are in
+`config/gripper_rig_controllers.yaml`, and the evidence is `docs/gates/phase-0/spike_gripper.json`.

@@ -1,0 +1,198 @@
+{
+  "rig": "isolated parallel gripper, Robotiq 2F-85 kinematic pattern, prismatic lift",
+  "note": "fresh cube spawned between open fingers each trial; no arm involved",
+  "open_position_m": 0.0,
+  "close_position_m": 0.0048,
+  "lift_height_m": 0.05,
+  "hold_seconds": 10.0,
+  "item3_action_interface": [
+    {
+      "command": 0.0048,
+      "result": {
+        "accepted": true,
+        "error_code": 0,
+        "error_string": "Goal successfully reached!"
+      },
+      "joints": {
+        "right": 0.0048,
+        "left": 0.0048
+      }
+    },
+    {
+      "command": 0.0,
+      "result": {
+        "accepted": true,
+        "error_code": 0,
+        "error_string": "Goal successfully reached!"
+      },
+      "joints": {
+        "right": 0.0,
+        "left": 0.0
+      }
+    },
+    {
+      "command": 0.0048,
+      "result": {
+        "accepted": true,
+        "error_code": 0,
+        "error_string": "Goal successfully reached!"
+      },
+      "joints": {
+        "right": 0.0048,
+        "left": 0.0048
+      }
+    },
+    {
+      "command": 0.0,
+      "result": {
+        "accepted": true,
+        "error_code": 0,
+        "error_string": "Goal successfully reached!"
+      },
+      "joints": {
+        "right": 0.0,
+        "left": 0.0
+      }
+    }
+  ],
+  "item3_pass": true,
+  "trials": [
+    {
+      "trial": 1,
+      "z_start": 0.02455,
+      "z_closed": 0.02676,
+      "finger_after_close": 0.00452,
+      "z_lifted": 0.07569,
+      "samples_during_hold": [
+        0.07569,
+        0.07569,
+        0.07569,
+        0.07569,
+        0.07569
+      ],
+      "lift_height": 0.05114,
+      "hold_slip": -0.0,
+      "success": true,
+      "close_result": {
+        "accepted": true,
+        "error_code": 0,
+        "error_string": "Goal successfully reached!"
+      },
+      "lift_result": {
+        "accepted": true,
+        "error_code": 0,
+        "error_string": "Goal successfully reached!"
+      }
+    },
+    {
+      "trial": 2,
+      "z_start": 0.02452,
+      "z_closed": 0.02675,
+      "finger_after_close": 0.00452,
+      "z_lifted": 0.07567,
+      "samples_during_hold": [
+        0.07567,
+        0.07567,
+        0.07567,
+        0.07567,
+        0.07567
+      ],
+      "lift_height": 0.05115,
+      "hold_slip": 0.0,
+      "success": true,
+      "close_result": {
+        "accepted": true,
+        "error_code": 0,
+        "error_string": "Goal successfully reached!"
+      },
+      "lift_result": {
+        "accepted": true,
+        "error_code": 0,
+        "error_string": "Goal successfully reached!"
+      }
+    },
+    {
+      "trial": 3,
+      "z_start": 0.02454,
+      "z_closed": 0.02677,
+      "finger_after_close": 0.00452,
+      "z_lifted": 0.0757,
+      "samples_during_hold": [
+        0.0757,
+        0.0757,
+        0.0757,
+        0.0757,
+        0.0757
+      ],
+      "lift_height": 0.05116,
+      "hold_slip": 0.0,
+      "success": true,
+      "close_result": {
+        "accepted": true,
+        "error_code": 0,
+        "error_string": "Goal successfully reached!"
+      },
+      "lift_result": {
+        "accepted": true,
+        "error_code": 0,
+        "error_string": "Goal successfully reached!"
+      }
+    },
+    {
+      "trial": 4,
+      "z_start": 0.02453,
+      "z_closed": 0.02675,
+      "finger_after_close": 0.00452,
+      "z_lifted": 0.07568,
+      "samples_during_hold": [
+        0.07568,
+        0.07568,
+        0.07568,
+        0.07568,
+        0.07568
+      ],
+      "lift_height": 0.05115,
+      "hold_slip": 0.0,
+      "success": true,
+      "close_result": {
+        "accepted": true,
+        "error_code": 0,
+        "error_string": "Goal successfully reached!"
+      },
+      "lift_result": {
+        "accepted": true,
+        "error_code": 0,
+        "error_string": "Goal successfully reached!"
+      }
+    },
+    {
+      "trial": 5,
+      "z_start": 0.02453,
+      "z_closed": 0.02674,
+      "finger_after_close": 0.00452,
+      "z_lifted": 0.07567,
+      "samples_during_hold": [
+        0.07567,
+        0.07567,
+        0.07567,
+        0.07567,
+        0.07567
+      ],
+      "lift_height": 0.05114,
+      "hold_slip": 0.0,
+      "success": true,
+      "close_result": {
+        "accepted": true,
+        "error_code": 0,
+        "error_string": "Goal successfully reached!"
+      },
+      "lift_result": {
+        "accepted": true,
+        "error_code": 0,
+        "error_string": "Goal successfully reached!"
+      }
+    }
+  ],
+  "passed_trials": 5,
+  "verdict": "PASS"
+}
