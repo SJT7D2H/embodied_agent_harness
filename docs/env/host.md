@@ -12,7 +12,7 @@ otherwise.
 | Item | Value | How it was read |
 | --- | --- | --- |
 | Hostname (Windows) | `DESKTOP-R3V04NQ` | environment `<environment-list>` |
-| Windows edition | Windows 11 专业版 (`ProductName` registry string says `Windows 10 Pro`) | `Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'` |
+| Windows edition | Windows 11 Pro (Chinese (Simplified) edition; `ProductName` registry string says `Windows 10 Pro`) | `Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'` |
 | Windows version | `DisplayVersion 25H2`, `CurrentBuild 26200`, `UBR 9974` | same registry key |
 | Windows build (full) | `10.0.26200.9974` | `wsl --version` → `Windows: 10.0.26200.9974` |
 | CPU | `AMD Ryzen 9 7900X 12-Core Processor` — 12 cores / 24 logical, `MaxClockSpeed 4701` | `Get-CimInstance Win32_Processor` |
@@ -23,11 +23,11 @@ otherwise.
 | GPU driver (Windows string) | `32.0.16.1088`, driver date `2026/7/22` | `Get-CimInstance Win32_PnPSignedDriver` |
 | iGPU | `AMD Radeon(TM) Graphics` (`32.0.21030.2001`), 512 MB reported adapter RAM | `Get-CimInstance Win32_VideoController` |
 | Remote-desktop display adapters | `OrayIddDriver Device`, `GameViewer Virtual Display Adapter` | `Get-CimInstance Win32_VideoController` |
-| Active power plan | 平衡 (`381b4222-f694-41f0-9685-ff5bb260df2e`) | `powercfg /getactivescheme` |
+| Active power plan | Balanced (`381b4222-f694-41f0-9685-ff5bb260df2e`) | `powercfg /getactivescheme` |
 | Display mode at inventory | `2560 x 1440` | `Win32_VideoController.VideoModeDescription` |
 
 The two virtual display adapters belong to remote-access software that was running during the session
-(Oray/向日葵 `AweSun.exe`, GameViewer). They are not used for rendering; `nvidia-smi` confirms the
+(Oray Sunlogin `AweSun.exe`, GameViewer). They are not used for rendering; `nvidia-smi` confirms the
 4090 D is the rendering device (`WDDM`, `24564MiB`, ~1.9 GiB resident from desktop apps).
 
 ## Storage
@@ -91,6 +91,6 @@ configured 48 GB.
 
 ## Power and timing policy
 
-Timing runs are taken with the *平衡* plan, machine plugged in, no other GPU render load beyond the
+Timing runs are taken with the *Balanced* plan, machine plugged in, no other GPU render load beyond the
 desktop. Later phases must re-read `powercfg /getactivescheme` and record it in the gate file
 (`04` §7.5). If a timing run is done under another plan, it is labelled in that gate file.

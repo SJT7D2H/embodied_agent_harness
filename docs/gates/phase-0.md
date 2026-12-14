@@ -70,7 +70,7 @@ have no candidate in this apt index (`ros-jazzy-clearpath-simulator` 2.9.6 exist
 ## 0.1 / 0.2 — Host and WSL
 
 - `docs/env/host.md`: Ryzen 9 7900X, 64 GiB DDR5-5600, RTX 4090 D 24 564 MiB, Windows 11 Pro 25H2
-  `10.0.26200.9974`, driver `32.0.16.1088`, power plan "平衡".
+  `10.0.26200.9974`, driver `32.0.16.1088`, power plan "Balanced".
 - Renderer after the fix: `D3D12 (NVIDIA GeForce RTX 4090 D)`, `Accelerated: yes`.
 - `.wslconfig` already carried `memory=48GB`, `swap=32GB`, `vmIdleTimeout=-1`,
   `networkingMode=mirrored`; it was **not modified**.

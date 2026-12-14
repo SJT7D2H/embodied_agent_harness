@@ -15,5 +15,5 @@ repos:
     rev: v2.4.1
     hooks:
       - id: mypy
-        files: ^src/harness_core/harness_core/(metrics|plan|validate|policy|retrieval)/
+        files: ^src/harness_core/harness_core/.*\.py$
         additional_dependencies: ["pydantic>=2"]

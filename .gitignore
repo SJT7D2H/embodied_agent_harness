@@ -25,3 +25,6 @@ Thumbs.db
 # media captured locally for gates, too large for git
 *.mcap
 *.db3
+
+# review bundles are produced per gate, not committed
+deliverables/

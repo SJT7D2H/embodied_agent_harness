@@ -1,5 +1,9 @@
 name: ci
-on: [push, pull_request]
+
+on:
+  push:
+    branches: [main]
+  pull_request:
 
 jobs:
   lint:
@@ -10,19 +14,16 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install pre-commit
-      - run: pre-commit run --all-files   # ruff + ruff-format + mypy, same hooks as locally
+      # Same hooks as the workstation: ruff, ruff-format, mypy (pure-Python modules only).
+      - run: pre-commit run --all-files --show-diff-on-failure
 
   build-test:
-    runs-on: ubuntu-latest
-    container:
-      image: ubuntu:noble
+    runs-on: ubuntu-24.04
     steps:
+      - uses: actions/checkout@v5
       - uses: ros-tooling/setup-ros@v0.7
         with:
           required-ros-distributions: jazzy
-      - uses: actions/checkout@v5
-      # Throwaway CI container only — never use --break-system-packages on the workstation.
-      - run: apt-get update && apt-get install -y python3-pip && pip3 install --break-system-packages -r requirements-ci.txt
       - uses: ros-tooling/action-ros-ci@v0.4
         with:
           target-ros2-distro: jazzy
