@@ -173,9 +173,7 @@ class Spike(Node):
         return info
 
     def gripper(self, target: float) -> dict:
-        info = self.send_trajectory(
-            self.gripper_client, "right_finger_joint", target, seconds=1.0
-        )
+        info = self.send_trajectory(self.gripper_client, "right_finger_joint", target, seconds=1.0)
         self.spin_for(0.8)
         return info
 
@@ -232,11 +230,7 @@ def main() -> int:
 
         lift_height = z_lifted - z_start
         hold_slip = z_after_hold - z_lifted
-        success = (
-            lift_height > 0.030
-            and abs(hold_slip) < 0.005
-            and abs(z_closed - z_start) < 0.010
-        )
+        success = lift_height > 0.030 and abs(hold_slip) < 0.005 and abs(z_closed - z_start) < 0.010
 
         trial = {
             "trial": index,
@@ -280,10 +274,7 @@ def main() -> int:
     out_dir = ROOT / "docs" / "gates" / "phase-0"
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "spike_gripper.json").write_text(json.dumps(summary, indent=2) + "\n")
-    print(
-        f"RESULT={summary['verdict']} item3={'PASS' if item3_pass else 'FAIL'} "
-        f"grasps={passed}/5"
-    )
+    print(f"RESULT={summary['verdict']} item3={'PASS' if item3_pass else 'FAIL'} grasps={passed}/5")
 
     node.destroy_node()
     rclpy.shutdown()
