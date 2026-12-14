@@ -111,7 +111,7 @@ class Spike(Node):
         )
 
     def on_joint_state(self, msg: JointState) -> None:
-        self.latest = dict(zip(msg.name, msg.position))
+        self.latest = dict(zip(msg.name, msg.position, strict=False))
 
     def spin_for(self, seconds: float) -> None:
         deadline = time.monotonic() + seconds
