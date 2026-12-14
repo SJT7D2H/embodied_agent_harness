@@ -1,4 +1,4 @@
-# ADR-004: Publishing and CI access for the public repository
+# ADR-010: Publishing and CI access for the public repository
 
 - Date: 2026-12-14 · Status: **accepted** (owner chose a public repository)
 - Phase: 0 (step 0.6)

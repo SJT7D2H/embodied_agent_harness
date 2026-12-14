@@ -52,7 +52,7 @@ on every attempt. Two contract-vs-world defects were found and fixed on the way 
 | 2 arm: two named poses | **PASS** | pose A err 0.0083 rad, pose B err 0.0099 rad, both `error_code=1` | 11 s + retry |
 | 3 gripper: open/close | **PASS** | action interface `FollowJointTrajectory`; `right 0.0048↔0.0000`, `left 0.0048↔0.0000`, all 4 goals `error_code=0` | 25 s + 12 s |
 | 4 grasp: 5 trials | **PASS 5/5** | lift `0.0511–0.0512 m`, hold 10 s, slip `0.0000 m`; 45 mm / 80 g cube, friction `mu=1.0` | ~75 s |
-| 5 RTF, 2 min headless | **PASS with caveat** | `rtf=1.03`, `sim_s=123.5 / wall_s=120.0` (headless cart scene); the headless UR5e scene segfaults in `GazeboSimSystem::write` before `/clock` (PF-0-24), so the arm number is carried into Phase 1A | 120 s |
+| 5 RTF, 2 min headless | **partially met** | base scene: `rtf=1.03`, `sim_s=123.5 / wall_s=120.0` (headless `gz_ros2_control` cart scene). Arm scene: **no number** — headless segfaults in `GazeboSimSystem::write` before the first `/clock` sample (PF-0-24), and the GUI retry aborts in `QSGRenderLoop::handleContextCreationFailure` (PF-0-28), so item 5 is measured for the base only | 120 s + 120 s |
 
 Candidate A is blocked: `ros-jazzy-kinova-gen3`, `ros-jazzy-gen3-lite`, `ros-jazzy-clearpath-robot`
 have no candidate in this apt index (`ros-jazzy-clearpath-simulator` 2.9.6 exists, the arm does not).
@@ -93,13 +93,26 @@ black under WSLg). Still frame: `clip_frame.png`.
 | Exit-gate line | Status |
 | --- | --- |
 | All six smoke tests pass | **met** (a–f, with the caveats above) |
-| Chosen robot passes items 1–3 and 5; item 4 recorded | **met** — items 1, 2, 3, 5 pass; item 4 recorded 5/5 on the isolated gripper rig (arm integration deferred to Phase 1A per the roadmap fallback) |
+| Chosen robot passes items 1–3 and 5; item 4 recorded | **partially met** — items 1–3 pass; item 4 recorded 5/5 on the isolated gripper rig; item 5 passes on the base scene only (`rtf=1.03`). The arm scene yields no RTF: two independent crashes (PF-0-24, PF-0-28). Under the roadmap candidate-B fallback the base and arm are validated separately and the integration is Phase 1A's first task, so this line cannot be closed here |
 | 10/10 verified resets | **met** |
-| CI green; ADR-001/002 merged; ADR-003 drafted | **met** — ADR-001/002 accepted, ADR-003 `proposed` (owner sign-off pending); CI green on `adb654f` (run `49209951473`); public repository published with a repo-scoped deploy key (ADR-004) |
+| CI green; ADR-001/002 merged; ADR-003 drafted | **met** — ADR-001/002 accepted, ADR-003 `proposed` (owner sign-off pending); CI green on `adb654f` (run `49209951473`); public repository published with a repo-scoped deploy key (ADR-010) |
 | Environment manifest v0 | **met** — `docs/env/manifest.md` (854 package lines, `ros2 doctor --report` included) |
 
+### 02 §0.4 definition of done, checked at the end of Phase 0
+
+| Item | Status |
+| --- | --- |
+| Merged to `main` through a pull request; CI green | **not met for 0.1–0.8** — those commits were pushed straight to `main`; the PR lane starts with #1 (this document change). Recorded rather than back-dated |
+| Unit tests for new pure-Python logic; scripted check for new ROS behaviour | **met** — 11 pytest cases; every ROS claim above has a script and a log in `docs/gates/phase-0/` |
+| Gate evidence with raw counts | **met** — tables above quote counts, metres, radians and seconds |
+| ADRs for the phase's decisions | **met** — 001, 002, 003 (`proposed`), 010 |
+| 30–60 s clip labelled with the commit hash | **met** — 43.07 s, overlay `commit 7b7ab28` (the commit the clip was recorded at) |
+| Environment manifest updated if a package changed | **met** — no package was added after `manifest.md` v0; `package.xml` changed only its maintainer address |
+| Risk register (02 §9.1) reviewed | **met** — see `docs/phase-0/risk-review.md` |
+
 Open items carried into Phase 1A: mount the Robotiq 2F-85 on the UR5e with one URDF / MoveIt / control
-set and repeat the grasp trials on the assembled robot; measure the arm-scene RTF (PF-0-24); review the
-27 pitfalls and accept or rewrite ADR-003's Rung 1 decision. The isolated rig is `simulation/gripper_rig/`, its
-controllers are in `config/gripper_rig_controllers.yaml`, and the evidence is
+set and repeat the grasp trials on the assembled robot; measure the arm-scene RTF once that scene
+starts at all (PF-0-24, PF-0-28); review the 28 pitfalls and accept or rewrite ADR-003's Rung 1
+decision. The isolated rig is `simulation/gripper_rig/`, its controllers are in
+`config/gripper_rig_controllers.yaml`, and the evidence is
 `docs/gates/phase-0/spike_gripper.json`.

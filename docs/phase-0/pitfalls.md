@@ -621,3 +621,29 @@ Format: `templates/pitfall.md`. Everything here was found **by the agent** durin
 - prevention: treat AX indices as valid only for the state snapshot that produced them; verify the
   address-bar `Value` before submitting.
 - tags: edge, desktop-control, accessibility-tree, navigation
+
+---
+
+### PF-0-28 · Switching the UR5e scene from headless to GUI replaced one crash with another
+- found_by: agent · step: 0.5 (spike item 5) · date: 2026-12-14 · status: unreviewed
+- cost: ~12 min · seen: 1 · severity: medium · transferable: yes
+- symptom: the arm-scene RTF was retried with `gazebo_gui:=true` to dodge PF-0-24. The launch got
+  further (`gz sim` loaded `empty.sdf`, `gz_ros_control` loaded the controller manager, joints
+  appeared with `found initial value`), then the process aborted:
+  `#4 ... libQt5Quick.so.5 ... QSGRenderLoop::handleContextCreationFailure(QQuickWindow*)`,
+  `#3 ... QMessageLogger::fatal`, `Aborted (Signal sent by tkill() 603 1000)`;
+  the probe that followed printed `FAIL: no /clock samples`;
+  `[controller_manager]: Switch controller timed out after 5 seconds!` and
+  `[spawner_joint_state_broadcaster]: Failed to activate controller : joint_state_broadcaster`.
+- cause: Qt 5 Quick cannot create an OpenGL context through the WSLg D3D12 path for this window, and
+  the abort kills the whole `gz sim` process, so no server is left to publish `/clock`. This is a
+  different failure from PF-0-24 (which dies inside `GazeboSimSystem::write`); the GUI flag is not a
+  workaround for it.
+- fix: none. Both paths are recorded; the arm-scene RTF stays open and moves to Phase 1A together with
+  the arm integration, as the roadmap candidate-B fallback allows (`02` §1, timebox and fallback).
+- earlier signal: `gz sim` starting under WSLg is not evidence that the Qt Quick window will survive;
+  the abort happens on the first expose event, after the server has already printed its
+  "Create service on ..." lines, so the log looks healthy for ~2 s before dying.
+- prevention: for RTF and any other headless-sensitive measurement, run `gz sim -s -r`; if a scene is
+  known to crash there, do not spend the timebox re-running it with the GUI.
+- tags: gazebo-gui, wslg, qt5, opengl, rtf, crash
