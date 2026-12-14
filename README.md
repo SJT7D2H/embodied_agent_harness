@@ -1,5 +1,7 @@
 # Embodied Agent Harness
 
+[![ci](https://github.com/SJT7D2H/embodied_agent_harness/actions/workflows/ci.yml/badge.svg)](https://github.com/SJT7D2H/embodied_agent_harness/actions/workflows/ci.yml)
+
 A deterministic supervision harness for LLM-planned robot skills in simulation:
 one bounded plan → validated → executed by an explicit state machine → verified
 against independent world-state predicates → scored from retained evidence.

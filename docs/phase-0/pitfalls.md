@@ -544,3 +544,80 @@ Format: `templates/pitfall.md`. Everything here was found **by the agent** durin
 - prevention: `scripts/spike_rtf_ur.sh` keeps the launch log in `.tmp/ur_rtf.log`; the gate records
   the caveat instead of silently substituting the cart number.
 - tags: ur5e, gz_ros2_control, segfault, headless, rtf
+
+---
+
+### PF-0-25 · Every automated GitHub auth path dead-ended; a repo-scoped deploy key was the working door
+- found_by: agent · step: 0.6 (publish) · date: 2026-12-14 · status: unreviewed
+- cost: ~4 h over several sessions · seen: 6 device codes · severity: medium · transferable: yes
+- symptom: three independent failures.
+  1. The GitHub connector's tools never mounted: `tool_search` returned no usable schema and every
+     `execute_defer_tool` call answered `Tool not found`.
+  2. `GH_PROMPT_DISABLED=1 gh auth login --hostname github.com --git-protocol https --web --scopes
+     'repo,workflow,read:org,gist'` printed a device code but exited immediately with
+     `! Too many requests have been made in the same timeframe.` (`slow_down`, `EXIT=1`).
+     Codes tried: `0336-7926`, `97B2-2EDC`, `A919-4E00`, `172E-E6C7`, `9A11-DA5C`, `AAA5-BBF3`;
+     `gh auth status` always said `You are not logged into any GitHub hosts.`
+  3. Desktop control returned `CU_PAUSED: Wait for explicit user resume` until the user re-authorised.
+- cause: the connector was `auth_status: ready` but its tools were not exposed to this runtime; the
+  device-flow endpoint rate-limited this IP/account after the repeated logins; the first code was
+  authorised in Edge but the `gh` process had already been killed, so the token never landed in
+  `~/.config/gh`.
+- fix: stop using OAuth and publish with a **repo-scoped Ed25519 deploy key (write)** created in the
+  browser UI:
+  `ssh-keygen -t ed25519 -f ~/.ssh/id_ed25519_harness -N "" -C "harness-deploy-key"`;
+  add it at `https://github.com/SJT7D2H/embodied_agent_harness/settings/keys/new` with
+  *Allow write access*; then
+  `git remote add origin git@github.com:SJT7D2H/embodied_agent_harness.git`,
+  `git config core.sshCommand "ssh -i /home/sjt/.ssh/id_ed25519_harness -o IdentitiesOnly=yes"`,
+  `git push -u origin main`. First push: `4ee517a`.
+- earlier signal: a `slow_down` response means the device flow is closed for that window; retrying
+  with a fresh code cannot succeed and only extends the block.
+- prevention: for a single-repository publish prefer a deploy key over a PAT/device flow; keep the
+  key passphrase-less only because it is repository-scoped, and delete it in the UI when done.
+- tags: github, auth, gh-cli, deploy-key, desktop-control
+
+---
+
+### PF-0-26 · CI build-test died on `Invalid email "sjt@localhost"` in `package.xml`
+- found_by: agent · step: 0.6 (publish) · date: 2026-12-14 · status: unreviewed
+- cost: ~20 min · seen: 1 · severity: low · transferable: yes
+- symptom: run `49208912013` on `4ee517a`, job `build-test`, step
+  `Run ros-tooling/action-ros-ci@v0.4` (17 s):
+  `Invalid email "sjt@localhost" for person "SJT"`
+  `Error(s) in package '/home/runner/work/embodied_agent_harness/embodied_agent_harness/ros_ws/src/nvzr8xa0i9/embodied_agent_harness/src/harness_core/./package.xml':`
+  `The process '/usr/bin/bash' failed with exit code 1`
+  The lint job passed (28 s); only the ROS job failed.
+- cause: `catkin_pkg` validates the maintainer address and rejects a bare `localhost` domain. The
+  local `pre-commit` hooks never parse `package.xml`, so only `rosdep install` inside CI saw it.
+- fix: `src/harness_core/package.xml` now uses
+  `<maintainer email="SJT7D2H@users.noreply.github.com">SJT</maintainer>` (commit `adb654f`); run
+  `49209951473` on `adb654f` is green (`build-test` 3m12s, `lint` 29s).
+- earlier signal: `colcon list --paths-only --packages-up-to harness_core` printed the same
+  `Invalid email` warning locally before any push.
+- prevention: run `colcon list` in the workspace before pushing a new package; treat its
+  `WARNING:colcon.colcon_core.package_identification` lines as build blockers.
+- tags: ci, package.xml, catkin_pkg, rosdep, github-actions
+
+---
+
+### PF-0-27 · Edge address-bar typing was truncated by autocomplete; stale AX indices failed with `0x80040201`
+- found_by: agent · step: 0.6 (publish) · date: 2026-12-14 · status: unreviewed
+- cost: ~15 min · seen: 4 · severity: low · transferable: yes
+- symptom: after `Ctrl+L` + `typeText` the edit held only a prefix, e.g.
+  `https://github.com/SJT7D2H/embodied_agent_harness/s` or
+  `https://github.com/SJT7D2H/embodied_agent_harness/actions/runs/49208912013` when the intended URL
+  ended in `/job/151383730612`; `Return` then loaded the wrong page. Clicking a link produced
+  `Read click target control type: HRESULT: 0x80040201 (verbatim localized message, escaped to keep this repository English-only: `\u4e8b\u4ef6\u65e0\u6cd5\u8c03\u7528\u4efb\u4f55\u8ba2\u9605\u6237`, i.e. "the event cannot call any subscribers")`; focusing the same
+  element produced `ELEMENT_INVALID: SetFocus returned UIA_E_ELEMENTNOTAVAILABLE (0x80040201)`.
+- cause: Edge's address-bar suggestion list consumes keystrokes while typing, and AX element indices
+  are invalidated by every navigation; the old index pointed at a destroyed node.
+- fix: re-read the tree after each navigation (`getState({ disableDiffing: true })`), click the
+  address edit, `setValue` the complete URL, press `Return`; prefer in-page links or a fresh state
+  before clicking. Page was reached at
+  `https://github.com/SJT7D2H/embodied_agent_harness/actions/runs/49208912013/job/151383730612`.
+- earlier signal: if the address text in the returned state is shorter than what was typed, stop and
+  reset the field instead of pressing `Return`.
+- prevention: treat AX indices as valid only for the state snapshot that produced them; verify the
+  address-bar `Value` before submitting.
+- tags: edge, desktop-control, accessibility-tree, navigation

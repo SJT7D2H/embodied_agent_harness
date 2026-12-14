@@ -65,7 +65,7 @@ have no candidate in this apt index (`ros-jazzy-clearpath-simulator` 2.9.6 exist
 | `colcon test --packages-select harness_core` | `Summary: 11 tests, 0 errors, 0 failures, 0 skipped` |
 | `pytest src/harness_core/test -q` | `11 passed in 0.02s` |
 | `pre-commit run --all-files` | ruff + ruff-format **Passed**; **mypy Passed** after the hook pattern was fixed to `^src/harness_core/harness_core/.*\.py$` (PF-0-18) |
-| GitHub Actions | workflow written (`.github/workflows/ci.yml`, lint job on `ubuntu-24.04` + `action-ros-ci` build/test job); **not yet executed on GitHub**: the local `gh` 2.45.0 device flow is rate-limited (`slow_down`) and no token has been persisted (PF-0-19) → "CI green on main" is **not proven** |
+| GitHub Actions | **met** — run `49209951473` on `adb654f`: `lint` 29 s and `build-test` 3m12s, both `success`; the first run on `4ee517a` failed on `Invalid email "sjt@localhost"` (PF-0-26). Repository: <https://github.com/SJT7D2H/embodied_agent_harness> |
 
 ## 0.1 / 0.2 — Host and WSL
 
@@ -95,11 +95,11 @@ black under WSLg). Still frame: `clip_frame.png`.
 | All six smoke tests pass | **met** (a–f, with the caveats above) |
 | Chosen robot passes items 1–3 and 5; item 4 recorded | **met** — items 1, 2, 3, 5 pass; item 4 recorded 5/5 on the isolated gripper rig (arm integration deferred to Phase 1A per the roadmap fallback) |
 | 10/10 verified resets | **met** |
-| CI green; ADR-001/002 merged; ADR-003 drafted | **partially met** — ADR-001 accepted, ADR-002 accepted, ADR-003 draft; CI green **not proven** (local build/tests/lint pass) |
+| CI green; ADR-001/002 merged; ADR-003 drafted | **met** — ADR-001/002 accepted, ADR-003 `proposed` (owner sign-off pending); CI green on `adb654f` (run `49209951473`); public repository published with a repo-scoped deploy key (ADR-004) |
 | Environment manifest v0 | **met** — `docs/env/manifest.md` (854 package lines, `ros2 doctor --report` included) |
 
 Open items carried into Phase 1A: mount the Robotiq 2F-85 on the UR5e with one URDF / MoveIt / control
-set and repeat the grasp trials on the assembled robot; measure the arm-scene RTF (PF-0-24); run the CI
-workflow on GitHub once credentials exist. The isolated rig is `simulation/gripper_rig/`, its
+set and repeat the grasp trials on the assembled robot; measure the arm-scene RTF (PF-0-24); review the
+27 pitfalls and accept or rewrite ADR-003's Rung 1 decision. The isolated rig is `simulation/gripper_rig/`, its
 controllers are in `config/gripper_rig_controllers.yaml`, and the evidence is
 `docs/gates/phase-0/spike_gripper.json`.
