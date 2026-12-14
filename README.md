@@ -38,3 +38,4 @@ colcon test && colcon test-result --verbose
 - Defects found at a gate become regression tests.
 - Problems that cost more than three attempts or 15 minutes are recorded in
   `docs/<phase>/pitfalls.md` in the `templates/pitfall.md` format.
+- Everything committed to this repository is written in English.
